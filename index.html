@@ -1187,207 +1187,126 @@ function ensureJsPDF(){
   return jsPDFLoadPromise;
 }
 
+/* Texto de medidas del recinto tal como lo imprime el PDF original de RJB */
+function pdfMedidasOriginal(r){
+  const partes = [];
+  if(r.largo) partes.push('Largo: '+r.largo+' m');
+  if(r.ancho) partes.push('Ancho: '+r.ancho+' m');
+  if(r.alto) partes.push('Alto: '+r.alto+' m');
+  const piso = computeAreaPiso(r);
+  if(piso!==null) partes.push('Área piso: '+piso.toFixed(2)+' m²');
+  const muros = computeAreaMuros(r);
+  if(muros!==null) partes.push('Área muros: '+muros.toFixed(2)+' m²');
+  const muroSimple = computeAreaMuroSimple(r);
+  if(muroSimple!==null) partes.push('Área muro (ancho×alto): '+muroSimple.toFixed(2)+' m²');
+  return partes.join('   ·   ');
+}
 async function buildPDFDoc(){
   if(!window.jspdf || !window.jspdf.jsPDF) await ensureJsPDF();
   {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({unit:'mm', format:'a4'});
     const PW=210, PH=297, M=16, CW=PW-2*M;
-    const navy=[11,31,77], amber=[43,140,230], cyan=[89,188,255], muted=[100,116,139];
+    const navy=[11,31,77], amber=[89,188,255], muted=[100,116,139], ink=[19,27,46], line=[220,227,236];
 
     // precargar todas las fotos necesarias
-    const propFotos = current.propiedadFotos || [];
-    const allFotoIds = propFotos.map(f=>f.id);
+    const allFotoIds = [];
     current.recintos.forEach(r=>r.danos.forEach(d=>d.fotos.forEach(f=>allFotoIds.push(f.id))));
     await Promise.all(allFotoIds.map(fetchFoto));
 
     const m = current.meta;
 
-    /* ============================================================
-       DISEÑO DEL PDF — Asesorías RJB
-       Portada con bloque de marca + tabla de datos + resumen; páginas
-       interiores con encabezado/pie corporativo, recintos con medidas en
-       tarjetas y daños con fotografías en marcos.
-       ============================================================ */
-    const ink=[14,32,56], soft=[240,246,252], softBorder=[205,221,238], photoBg=[247,250,254];
-    const TOP = 34, BOTTOM = PH - 20;
-    const fmtFecha = (v)=>{ const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v||''); return mm ? mm[3]+'-'+mm[2]+'-'+mm[1] : (v||'—'); };
-    const recortar = (txt, maxW)=>{               // una línea, con "…" si no cabe
-      txt = String(txt);
-      if(doc.getTextWidth(txt) <= maxW) return txt;
-      while(txt.length>2 && doc.getTextWidth(txt+'…') > maxW) txt = txt.slice(0,-1);
-      return txt.trim()+'…';
-    };
-    function gradBar(x, yy, w, h){                // degradado azul → celeste
-      const n = 56, sw = w/n;
-      for(let i=0;i<n;i++){
-        const t = i/(n-1);
-        doc.setFillColor(Math.round(11+78*t), Math.round(31+157*t), Math.round(77+178*t));
-        doc.rect(x+i*sw, yy, sw+0.25, h, 'F');
-      }
-    }
-    function sectionTitle(txt, yy){               // título de sección con marca lateral
-      doc.setFillColor(cyan[0],cyan[1],cyan[2]); doc.rect(M, yy-4.4, 1.6, 6, 'F');
-      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(navy[0],navy[1],navy[2]);
-      doc.text(txt.toUpperCase(), M+4.5, yy);
-      return yy + 7;
-    }
-    function banner(titulo, derecha, yy){         // barra azul marino de sección
-      doc.setFillColor(navy[0],navy[1],navy[2]); doc.roundedRect(M, yy, CW, 11, 1.6, 1.6, 'F');
-      doc.setFillColor(cyan[0],cyan[1],cyan[2]); doc.rect(M, yy+1.6, 1.8, 7.8, 'F');
-      doc.setFont('helvetica','normal'); doc.setFontSize(9);
-      const wDer = derecha ? doc.getTextWidth(derecha) : 0;
-      if(derecha){ doc.setTextColor(190,225,248); doc.text(derecha, PW-M-4, yy+7.1, {align:'right'}); }
-      doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(255,255,255);
-      doc.text(recortar(titulo, CW-12-wDer-6), M+6, yy+7.3);
-      return yy + 11 + 10;
-    }
-
-    /* ---- Portada: encabezado como la barra superior de la app ---- */
-    const dark=[7,20,51], teal=[30,125,200];
-    const icoS = 24;
-    try{ doc.addImage(PDF_ICON_DATA_URI, 'PNG', M, 11, icoS, icoS); }catch(e){}
-    const tx = M + icoS + 6;
-    doc.setFont('helvetica','bold'); doc.setFontSize(24); doc.setTextColor(dark[0],dark[1],dark[2]);
-    doc.text('Informe de inspección', tx, 23.5);
-    doc.setFontSize(13); doc.setTextColor(teal[0],teal[1],teal[2]);
-    doc.text('Asesorías RJB — Ingenieros Consultores', tx, 31);
-    doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(muted[0],muted[1],muted[2]);
-    doc.text('Informe técnico de daños por recinto', tx, 37.2);
-    // datos destacados (derecha)
-    const destac = [['N° DE SINIESTRO', m.poliza||'—'], ['FECHA DE INSPECCIÓN', fmtFecha(m.fecha)]];
-    destac.forEach(([lab,val],i)=>{
-      const by = 17 + i*14;
-      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(muted[0],muted[1],muted[2]);
-      doc.text(lab, PW-M, by, {align:'right'});
-      doc.setFont('helvetica','bold'); doc.setFontSize(12.5); doc.setTextColor(navy[0],navy[1],navy[2]);
-      doc.text(recortar(val, 62), PW-M, by+5.8, {align:'right'});
-    });
-    gradBar(0, 46, PW, 2.4);
-
-    let y = 70;
-    // tipo de siniestro (etiqueta)
-    doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
-    const sinTxt = ('SINIESTRO: '+labelTipoSiniestro(m.tipoSiniestro)).toUpperCase();
-    const sinLines = doc.splitTextToSize(sinTxt, CW-12);
-    const sinW = Math.min(CW, Math.max.apply(null, sinLines.map(l=>doc.getTextWidth(l))) + 12);
-    const sinH = 6 + sinLines.length*5;
+    /* ---- Portada ---- */
+    doc.setFillColor(navy[0],navy[1],navy[2]);
+    doc.rect(0,0,PW,64,'F');
     doc.setFillColor(amber[0],amber[1],amber[2]);
-    doc.roundedRect(M, y-6.5, sinW, sinH, sinH/2>4?3:sinH/2, sinH/2>4?3:sinH/2, 'F');
+    doc.rect(0,64,PW,4,'F');
     doc.setTextColor(255,255,255);
-    doc.text(sinLines, M+6, y);
-    y += sinH + 7;
+    doc.setFont('helvetica','bold'); doc.setFontSize(22);
+    doc.text('INFORME DE INSPECCIÓN', M, 28);
+    doc.text('DE SINIESTRO', M, 38);
+    doc.setFontSize(11); doc.setFont('helvetica','normal');
+    doc.setTextColor(220,224,232);
+    doc.text("Asesorías RJB — Ingenieros Consultores — Informe técnico de daños por recinto", M, 48);
 
-    // tabla de datos generales
-    y = sectionTitle('Datos de la inspección', y);
+    let y = 82;
+    doc.setFillColor(amber[0],amber[1],amber[2]);
+    doc.roundedRect(M, y-7, 86, 10, 2, 2, 'F');
+    doc.setTextColor(11,31,77); doc.setFont('helvetica','bold'); doc.setFontSize(11);
+    doc.text(('SINIESTRO: '+labelTipoSiniestro(m.tipoSiniestro)).toUpperCase(), M+4, y);
+    y += 16;
+
     const rows = [
       ['Cliente / Asegurado', m.cliente||'—'],
       ['Dirección', m.direccion||'—'],
       ['Comuna / Ciudad', m.comuna||'—'],
       ['Tipo de propiedad', labelTipoPropiedad(m.tipoPropiedad)],
-      ['Antigüedad de la propiedad', m.antiguedad ? (/^\s*\d+([.,]\d+)?\s*$/.test(m.antiguedad) ? String(m.antiguedad).trim()+' años' : m.antiguedad) : '—'],
-      ['M² construidos', m.m2construidos ? (/^\s*\d+([.,]\d+)?\s*$/.test(m.m2construidos) ? String(m.m2construidos).trim()+' m²' : m.m2construidos) : '—'],
+      ['N° Siniestro', m.poliza||'—'],
       ['Nombre inspector', m.inspector||'—'],
+      ['Fecha de inspección', m.fecha||'—'],
     ];
-    const labW = 58;
-    doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
-    doc.line(M, y, PW-M, y);
+    doc.setFontSize(10);
     rows.forEach(([label, val])=>{
-      doc.setFont('helvetica','normal'); doc.setFontSize(10);
-      const vl = doc.splitTextToSize(String(val), CW-labW-8);
-      const rh = Math.max(8.6, vl.length*4.9 + 4);
-      doc.setFillColor(soft[0],soft[1],soft[2]); doc.rect(M, y, labW, rh, 'F');
-      doc.setFont('helvetica','bold'); doc.setFontSize(8.2); doc.setTextColor(navy[0],navy[1],navy[2]);
-      doc.text(label.toUpperCase(), M+4, y+rh/2+1.1);
-      doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(ink[0],ink[1],ink[2]);
-      doc.text(vl, M+labW+4, y+(rh-vl.length*4.9)/2+3.6);
-      y += rh;
-      doc.line(M, y, PW-M, y);
+      doc.setFont('helvetica','bold'); doc.setTextColor(ink[0],ink[1],ink[2]);
+      doc.text(label.toUpperCase()+':', M, y);
+      doc.setFont('helvetica','normal');
+      const lines = doc.splitTextToSize(String(val), CW-70);
+      doc.text(lines, M+62, y);
+      y += 6.4 * Math.max(1,lines.length) + 0.5;
     });
-    y += 9;
 
     if(m.observaciones){
-      y = sectionTitle('Observaciones generales', y) + 1;
+      y += 4;
+      doc.setDrawColor(line[0],line[1],line[2]); doc.line(M,y,PW-M,y); y+=7;
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+      doc.text('OBSERVACIONES GENERALES', M, y); y+=6;
       doc.setFont('helvetica','normal'); doc.setFontSize(10);
-      const obsLines = doc.splitTextToSize(m.observaciones, CW-10);
-      const obsH = obsLines.length*5 + 8;
-      doc.setFillColor(soft[0],soft[1],soft[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]);
-      doc.roundedRect(M, y, CW, obsH, 2, 2, 'FD');
-      doc.setTextColor(ink[0],ink[1],ink[2]);
-      doc.text(obsLines, M+5, y+6.6);
-      y += obsH + 8;
+      const obsLines = doc.splitTextToSize(m.observaciones, CW);
+      doc.text(obsLines, M, y); y += obsLines.length*5.2 + 4;
     }
 
-    // resumen (tarjetas con acento)
-    let nDanos=0, nFotos=propFotos.length;
+    // resumen stats
+    let nDanos=0, nFotos=0;
     current.recintos.forEach(r=>r.danos.forEach(d=>{nDanos++; nFotos+=d.fotos.length;}));
     const stats = [['Recintos inspeccionados', current.recintos.length], ['Daños registrados', nDanos], ['Fotografías', nFotos]];
-    const gap = 5, boxW = (CW - gap*2)/3, boxH = 26;
-    let sy = Math.max(PH - 54, y + 2);
-    if(sy + boxH > PH - 18){ doc.addPage(); sy = TOP; }
-    stats.forEach(([label,val],i)=>{
-      const sx = M + i*(boxW+gap);
-      doc.setFillColor(255,255,255); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.4);
-      doc.roundedRect(sx, sy, boxW, boxH, 2, 2, 'FD');
-      doc.setFillColor(cyan[0],cyan[1],cyan[2]); doc.rect(sx, sy+3, 1.6, boxH-6, 'F');
-      doc.setFont('helvetica','bold'); doc.setFontSize(21); doc.setTextColor(navy[0],navy[1],navy[2]);
-      doc.text(String(val), sx+7, sy+14);
-      doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(muted[0],muted[1],muted[2]);
-      doc.text(label.toUpperCase(), sx+7, sy+20.5);
+    const boxW = (CW - 12)/3;
+    let sx = M;
+    const sy = PH - 46;
+    stats.forEach(([label,val])=>{
+      doc.setDrawColor(line[0],line[1],line[2]);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(sx, sy, boxW, 28, 2, 2);
+      doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(navy[0],navy[1],navy[2]);
+      doc.text(String(val), sx+6, sy+15);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(muted[0],muted[1],muted[2]);
+      doc.text(label.toUpperCase(), sx+6, sy+22, {maxWidth: boxW-10});
+      sx += boxW + 6;
     });
-
-    /* ---- Identificación de la propiedad (solo fotos) ---- */
-    if(propFotos.length>0){
-      doc.addPage();
-      let yp = banner('IDENTIFICACIÓN DE LA PROPIEDAD', propFotos.length+' foto(s)', TOP-4);
-      const pbw = (CW-6)/2, pbh = 70;
-      for(let i=0;i<propFotos.length;i+=2){
-        if(yp + pbh > BOTTOM){ doc.addPage(); yp = TOP; }
-        [propFotos[i], propFotos[i+1]].forEach((f, idx)=>{
-          if(!f) return;
-          const bx = M + idx*(pbw+6);
-          doc.setFillColor(photoBg[0],photoBg[1],photoBg[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
-          doc.roundedRect(bx, yp, pbw, pbh, 1.8, 1.8, 'FD');
-          const dataUrl = fotoCache[f.id];
-          if(dataUrl){
-            const fit = fitBox(f.width||4, f.height||3, pbw-6, pbh-6);
-            const ox = bx + (pbw-fit.w)/2, oy = yp + 3 + ((pbh-6)-fit.h)/2;
-            try{ doc.addImage(dataUrl, 'JPEG', ox, oy, fit.w, fit.h); }catch(e){}
-          }
-        });
-        yp += pbh + 7;
-      }
-    }
+    doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
+    doc.text('Generado el '+new Date().toLocaleDateString('es-CL')+' con Asesorías RJB', M, PH-10);
 
     /* ---- Recintos ---- */
     current.recintos.forEach((r)=>{
       doc.addPage();
-      let y = banner('RECINTO: '+(r.nombre||'—').toUpperCase(), r.danos.length+' daño(s)', TOP-4);
+      let y = M;
+      doc.setFillColor(navy[0],navy[1],navy[2]);
+      doc.rect(M-2, y-2, CW+4, 12, 'F');
+      doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(12.5);
+      doc.text('RECINTO: '+(r.nombre||'—').toUpperCase(), M+2, y+6);
+      doc.setFont('helvetica','normal'); doc.setFontSize(9);
+      doc.text(r.danos.length+' daño(s)', PW-M-2, y+6, {align:'right'});
+      y += 20;
+
+      const medidasTxt = pdfMedidasOriginal(r);
+      if(medidasTxt){
+        doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(muted[0],muted[1],muted[2]);
+        doc.text(medidasTxt, M, y);
+        y += 8;
+      }
 
       function ensure(space){
-        if(y + space > BOTTOM){ doc.addPage(); y = TOP; }
+        if(y + space > PH - M - 8){ doc.addPage(); y = M; }
       }
-
-      // medidas del recinto en tarjetas
-      const partesMed = formatMedidasPartes(r);
-      if(partesMed.length){
-        y = sectionTitle('Medidas del recinto', y);
-        const cols = 4, cg = 3, cw = (CW - cg*(cols-1))/cols, ch = 14;
-        partesMed.forEach((pt, i)=>{
-          const k = pt.indexOf(':');
-          const lab = k>0 ? pt.slice(0,k) : '', val = k>0 ? pt.slice(k+1).trim() : pt;
-          const cx = M + (i%cols)*(cw+cg), cy = y + Math.floor(i/cols)*(ch+cg);
-          doc.setFillColor(soft[0],soft[1],soft[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.25);
-          doc.roundedRect(cx, cy, cw, ch, 1.8, 1.8, 'FD');
-          doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(muted[0],muted[1],muted[2]);
-          doc.text(recortar(lab, cw-5), cx+3, cy+5);
-          doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(navy[0],navy[1],navy[2]);
-          doc.text(recortar(val, cw-5), cx+3, cy+10.8);
-        });
-        y += Math.ceil(partesMed.length/cols)*(ch+cg) + 9;
-      }
-
-      y = sectionTitle('Daños registrados', y) + 1;
 
       if(r.danos.length===0){
         doc.setFont('helvetica','italic'); doc.setFontSize(10); doc.setTextColor(muted[0],muted[1],muted[2]);
@@ -1395,79 +1314,53 @@ async function buildPDFDoc(){
       }
 
       r.danos.forEach((d, di)=>{
-        ensure(30);
-        // encabezado del daño
-        doc.setFillColor(soft[0],soft[1],soft[2]); doc.roundedRect(M, y, CW, 11, 1.8, 1.8, 'F');
-        doc.setFillColor(amber[0],amber[1],amber[2]); doc.circle(M+6.2, y+5.5, 3.7, 'F');
-        doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(255,255,255);
-        doc.text(String(di+1), M+6.2, y+6.8, {align:'center'});
-        const medidaTxt = (d.cantidad? d.cantidad : '—') + ' ' + (d.unidad||'');
-        doc.setFont('helvetica','bold'); doc.setFontSize(10); const wMed = doc.getTextWidth(medidaTxt);
-        doc.setTextColor(navy[0],navy[1],navy[2]); doc.text(medidaTxt, PW-M-4, y+6.9, {align:'right'});
-        doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
-        const labMed = 'Medida afectada:'; const wLab = doc.getTextWidth(labMed);
-        doc.text(labMed, PW-M-4-wMed-2, y+6.8, {align:'right'});
-        doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(ink[0],ink[1],ink[2]);
-        doc.text(recortar(d.tipo||'—', CW-14-4-wMed-wLab-10), M+13, y+7);
-        y += 11 + 5;
-
+        ensure(20);
+        doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(ink[0],ink[1],ink[2]);
+        doc.text('Daño '+(di+1)+' — '+d.tipo, M, y); y+=6;
+        doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(muted[0],muted[1],muted[2]);
+        const medida = (d.cantidad? d.cantidad : '—') + ' ' + (d.unidad||'');
+        doc.text('Medida afectada: '+medida, M, y); y+=6;
         if(d.descripcion){
-          doc.setFont('helvetica','normal'); doc.setTextColor(ink[0],ink[1],ink[2]); doc.setFontSize(9.8);
-          const lines = doc.splitTextToSize(d.descripcion, CW-4);
-          ensure(lines.length*4.9);
-          doc.text(lines, M+2, y); y += lines.length*4.9 + 4;
+          doc.setTextColor(ink[0],ink[1],ink[2]); doc.setFontSize(10);
+          const lines = doc.splitTextToSize(d.descripcion, CW);
+          ensure(lines.length*5.2);
+          doc.text(lines, M, y); y += lines.length*5.2 + 3;
         }
 
         // fotos en grilla de 2 columnas
-        const boxW = (CW-6)/2, boxH = 64;
+        const boxW = (CW-6)/2, boxH=62;
         for(let i=0;i<d.fotos.length;i+=2){
-          ensure(boxH+4);
+          ensure(boxH+10);
           const pair = [d.fotos[i], d.fotos[i+1]];
           pair.forEach((f, idx)=>{
             if(!f) return;
             const bx = M + idx*(boxW+6);
-            doc.setFillColor(photoBg[0],photoBg[1],photoBg[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
-            doc.roundedRect(bx, y, boxW, boxH, 1.8, 1.8, 'FD');
-            const reserva = f.caption ? 13 : 6;
+            doc.setDrawColor(line[0],line[1],line[2]);
+            doc.roundedRect(bx, y, boxW, boxH, 1.5, 1.5);
             const dataUrl = fotoCache[f.id];
             if(dataUrl){
-              const fit = fitBox(f.width||4, f.height||3, boxW-6, boxH-reserva);
-              const ox = bx + (boxW-fit.w)/2, oy = y + 3 + ((boxH-reserva)-fit.h)/2;
+              const fit = fitBox(f.width||4, f.height||3, boxW-6, boxH-14);
+              const ox = bx + (boxW-fit.w)/2, oy = y + 3 + ((boxH-14)-fit.h)/2;
               try{ doc.addImage(dataUrl, 'JPEG', ox, oy, fit.w, fit.h); }catch(e){}
             }
             if(f.caption){
-              doc.setFontSize(7.8); doc.setTextColor(muted[0],muted[1],muted[2]); doc.setFont('helvetica','italic');
+              doc.setFontSize(7.5); doc.setTextColor(muted[0],muted[1],muted[2]); doc.setFont('helvetica','italic');
               const cap = doc.splitTextToSize(f.caption, boxW-6);
-              doc.text(cap[0]||'', bx+boxW/2, y+boxH-3.6, {align:'center'});
+              doc.text(cap[0]||'', bx+3, y+boxH-4);
             }
           });
-          y += boxH + 6;
+          y += boxH + 8;
         }
-        y += 5;
+        y += 4;
       });
     });
 
-    /* ---- encabezado y pie de página corporativos ---- */
+    /* ---- numeración de páginas ---- */
     const total = doc.internal.getNumberOfPages();
-    const pieIzq = 'Asesorías RJB  ·  Informe de inspección' + (m.cliente ? '  ·  '+m.cliente : '');
     for(let p=1;p<=total;p++){
       doc.setPage(p);
-      if(p>1){
-        try{ doc.addImage(PDF_ICON_DATA_URI, 'PNG', M, 7.5, 10.5, 10.5); }catch(e){}
-        doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.setTextColor(dark[0],dark[1],dark[2]);
-        doc.text('Asesorías RJB', M+13.5, 12.6);
-        doc.setFontSize(8.5); doc.setTextColor(teal[0],teal[1],teal[2]);
-        doc.text('Informe de inspección', M+13.5, 17.2);
-        doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
-        doc.text(m.poliza ? 'N° de siniestro '+m.poliza : 'Set fotográfico', PW-M, 14.8, {align:'right'});
-        gradBar(0, 21, PW, 1.3);
-      }
-      doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
-      doc.line(M, PH-14, PW-M, PH-14);
-      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
-      const pagTxt = 'Página '+p+' de '+total;
-      doc.text(recortar(pieIzq, CW - doc.getTextWidth(pagTxt) - 8), M, PH-9);
-      doc.text(pagTxt, PW-M, PH-9, {align:'right'});
+      doc.setFontSize(8.5); doc.setTextColor(150,150,150); doc.setFont('helvetica','normal');
+      doc.text('Página '+p+' de '+total, PW-M, PH-8, {align:'right'});
     }
 
     const limpiar = (v, vacio)=> String(v||'').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim() || vacio;
