@@ -1,0 +1,2781 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asesorías RJB — Inspector de Siniestros</title>
+<meta name="theme-color" content="#071433">
+<meta name="description" content="App de inspección de siniestros hogar — Asesorías RJB Ingenieros Consultores">
+<link rel="manifest" href="manifest.json" onerror="this.remove()">
+<link rel="icon" href="icon-192.png" onerror="this.remove()">
+<link rel="apple-touch-icon" href="icon-180.png" onerror="this.remove()">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" onerror="this.remove()">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="RJB">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!-- jsPDF cargado localmente: la app funciona 100% sin conexión. Si el archivo local
+     no está disponible, más abajo hay un respaldo que lo carga desde internet. -->
+<script src="jspdf.umd.min.js" onerror="console.warn('jspdf.umd.min.js local no encontrado, se usará respaldo por CDN al generar el PDF')"></script>
+<style>
+:root{
+  --navy:#0B1F4D;
+  --navy-2:#14295E;
+  --navy-3:#071433;
+  --paper:#F4F7FB;
+  --card:#FFFFFF;
+  --amber:#59BCFF;
+  --amber-bright:#9AD6FF;
+  --amber-ink:#0B1F4D;
+  --cyan-ink:#59BCFF;
+  --accent-grad:#59BCFF;
+  --red:#C1443C;
+  --green:#4C8C6B;
+  --ink:#131B2E;
+  --muted:#64748B;
+  --line:#DCE3EC;
+  --line-2:#C3CEDC;
+  --radius:10px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;overflow-x:hidden;}
+body{
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.display{
+  font-family:'Poppins',system-ui,-apple-system,Roboto,sans-serif;
+  font-weight:700;
+  letter-spacing:-0.01em;
+}
+.mono{font-family:'Courier New',ui-monospace,monospace;}
+button{font-family:inherit;cursor:pointer;}
+input,textarea,select{font-family:inherit;}
+::selection{background:var(--amber);color:var(--navy-3);}
+
+/* ---------- App shell ---------- */
+#app{min-height:100vh;display:flex;flex-direction:column;}
+
+.topbar{
+  background:var(--navy-3);
+  border-bottom:4px solid var(--amber);
+  color:#fff;
+  padding:14px 22px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  position:sticky;
+  top:0;
+  z-index:50;
+}
+.topbar .brand{display:flex;align-items:center;gap:10px;}
+.brand-mark{
+  width:36px;height:36px;border-radius:8px;
+  flex-shrink:0;
+  overflow:hidden;
+  background:#000;
+  display:flex;align-items:center;justify-content:center;
+}
+.brand-mark img{width:100%;height:100%;object-fit:cover;}
+.brand-text{display:flex;flex-direction:column;line-height:1.1;}
+.brand-text .name{font-family:'Poppins';font-weight:700;font-size:18px;}
+.brand-text .tag{font-family:'IBM Plex Mono';font-size:10.5px;color:#C7CEDB;letter-spacing:.04em;text-transform:uppercase;}
+.brand-text .tag-brand{font-family:'Poppins',system-ui,sans-serif;font-size:12px;font-weight:500;color:var(--amber-bright);letter-spacing:.01em;}
+.topbar-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;}
+
+button.btn{
+  border:none;border-radius:7px;padding:9px 14px;font-size:13.5px;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  transition:transform .08s ease, box-shadow .12s ease, filter .12s ease;
+}
+button.btn:active{transform:translateY(1px);}
+.btn-amber{background:var(--amber);color:var(--amber-ink);}
+.btn-amber:hover{filter:brightness(1.06);}
+.btn-outline{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.35)!important;}
+.btn-outline:hover{background:rgba(255,255,255,.08);}
+.btn-ghost{background:transparent;color:var(--navy);border:1.5px solid var(--line-2)!important;}
+.btn-ghost:hover{background:#EAF3FA;}
+.btn-danger{background:transparent;color:var(--red);border:1.5px solid rgba(193,68,60,.4)!important;}
+.btn-danger:hover{background:rgba(193,68,60,.08);}
+.btn-navy{background:linear-gradient(135deg,var(--navy),var(--navy-2));color:#fff;}
+.btn-navy:hover{filter:brightness(1.15);}
+.btn-sm{padding:6px 10px;font-size:12.5px;border-radius:6px;}
+button.btn:disabled{opacity:.45;cursor:not-allowed;}
+
+main{flex:1;width:100%;}
+
+/* ---------- List view ---------- */
+.list-wrap{max-width:1080px;margin:0 auto;padding:28px 20px 60px;}
+.list-header{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:14px;}
+.list-header h1{font-size:26px;margin:0 0 4px;}
+.list-header p{margin:0;color:var(--muted);font-size:14px;max-width:520px;}
+.sort-row{display:flex;justify-content:flex-end;margin:-8px 0 6px;}
+.sort-box{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);opacity:.7;}
+.sort-box select{font:inherit;font-size:11px;color:inherit;background:transparent;border:0;padding:2px 0;max-width:170px;text-align:right;cursor:pointer;}
+.empty-state{
+  border:2px dashed var(--line-2);border-radius:var(--radius);padding:50px 24px;text-align:center;color:var(--muted);
+  background:repeating-linear-gradient(-45deg, #fff 0 14px, #F3F9FE 14px 28px);
+}
+.empty-state .big{font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:19px;color:var(--ink);font-weight:600;margin-bottom:6px;}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 16px 14px;position:relative;overflow:hidden;
+  box-shadow:0 1px 2px rgba(20,30,45,.04);
+}
+.card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--tag-color,var(--navy));}
+.tagline{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
+.badge{
+  font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-size:10.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  padding:3px 8px;border-radius:20px;background:var(--navy);color:#fff;
+}
+.badge.sismo{background:#8B4A9C;}
+.badge.viento{background:#3B7FA6;}
+.badge.lluvia{background:#2F6FA8;}
+.badge.canerias{background:#4C8C6B;}
+.badge.incendio{background:#C1443C;}
+.badge.otro{background:#6B6357;}
+.card h3{margin:0 0 3px;font-size:16.5px;}
+.card .addr{color:var(--muted);font-size:13px;margin-bottom:10px;}
+.card .stats{display:flex;gap:14px;font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-size:11.5px;color:var(--muted);margin-bottom:12px;}
+.card .stats b{color:var(--ink);font-weight:600;}
+.card .row-actions{display:flex;gap:6px;flex-wrap:wrap;}
+
+/* ---------- Editor ---------- */
+.editor-wrap{max-width:920px;margin:0 auto;padding:24px 20px 90px;}
+.section{
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:20px 20px 22px;margin-bottom:18px;
+}
+.section-title{
+  display:flex;align-items:center;gap:10px;margin:0 0 16px;font-size:15px;
+  text-transform:uppercase;letter-spacing:.05em;color:var(--navy);font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-weight:600;
+}
+.section-title .num{
+  width:22px;height:22px;border-radius:6px;background:var(--amber);color:var(--amber-ink);
+  display:flex;align-items:center;justify-content:center;font-size:11.5px;flex-shrink:0;
+}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;}
+.field{display:flex;flex-direction:column;gap:5px;}
+.field label{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;}
+.field input[type=text],.field input[type=date],.field input[type=number],.field select,.field textarea{
+  border:1.5px solid var(--line-2);border-radius:7px;padding:9px 10px;font-size:14px;background:#fff;color:var(--ink);
+}
+.field textarea{resize:vertical;min-height:60px;}
+.field input:focus,.field select:focus,.field textarea:focus{outline:2px solid var(--amber);outline-offset:0;border-color:var(--amber);}
+.field.full{grid-column:1/-1;}
+/* iPhone/iPad (Safari): con letra menor a 16px hace zoom al tocar un campo */
+@supports (-webkit-touch-callout:none){
+  input[type=text],input[type=date],input[type=number],select,textarea{font-size:16px !important;}
+}
+
+.recinto-add{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center;}
+.recinto-add input{flex:1;min-width:180px;border:1.5px solid var(--line-2);border-radius:7px;padding:9px 10px;font-size:14px;}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;}
+.preset-chip{
+  border:1px dashed var(--line-2);background:#fff;color:var(--navy);border-radius:20px;padding:5px 11px;font-size:12.5px;
+}
+.preset-chip:hover{border-color:var(--amber);background:#E8F3FF;}
+
+.recinto{border:1.5px solid var(--line);border-radius:9px;margin-bottom:12px;overflow:hidden;}
+.recinto-head{
+  background:linear-gradient(135deg,var(--navy),var(--navy-2));color:#fff;padding:11px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.recinto-head input.recinto-name{
+  flex:1 1 90px;min-width:0;background:transparent;border:none;color:#fff;font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:600;font-size:15.5px;
+  border-bottom:1px dashed rgba(255,255,255,.3);padding:2px 2px;
+}
+.recinto-head input.recinto-name:focus{outline:none;border-bottom-color:var(--amber);}
+.recinto-count{font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-size:11px;color:#C7CEDB;white-space:nowrap;flex-shrink:0;}
+.recinto-head .btn-del-recinto{flex-shrink:0;white-space:nowrap;}
+.recinto-body{padding:14px;background:#F5FAFE;}
+.recinto-body.collapsed{display:none;}
+.medidas-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;padding-bottom:14px;border-bottom:1px dashed var(--line-2);}
+.medidas-row .field{flex:0 0 100px;min-width:90px;}
+.medidas-row .field.area{flex:0 0 130px;min-width:110px;}
+.medidas-row .area-value{
+  border:1.5px solid var(--line-2);border-radius:7px;padding:9px 10px;font-size:14px;background:#EAF3FA;color:var(--muted);
+  font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;
+}
+
+.insert-recinto{
+  display:flex;align-items:center;justify-content:center;width:100%;margin:0 0 10px;padding:6px;
+  border:1px dashed var(--line-2);background:transparent;color:var(--muted);border-radius:7px;font-size:12.5px;cursor:pointer;
+}
+.insert-recinto:hover{border-color:var(--amber);background:#E8F3FF;color:var(--navy);}
+.recinto-head .btn-move{padding:4px 8px;flex-shrink:0;}
+.recinto-head .btn-move[disabled]{opacity:.35;cursor:default;}
+.prop-hint{color:var(--muted);font-size:13px;margin:0 0 10px;}
+.dano{border:1px solid var(--line);border-radius:8px;background:#fff;padding:13px;margin-bottom:10px;}
+.dano-top{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.dano-top .field{flex:1;min-width:160px;}
+.dano-top .field.qty{flex:0 0 100px;min-width:90px;}
+.dano-top .field.unit{flex:0 0 110px;min-width:100px;}
+.dano textarea{width:100%;}
+.dano-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;}
+
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px;}
+.photo-item{position:relative;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#EAF3FA;}
+.photo-item img{width:100%;height:88px;object-fit:cover;display:block;}
+.photo-item .ph-loading{height:88px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;}
+.photo-item input.caption{
+  width:100%;border:none;border-top:1px solid var(--line);font-size:10.5px;padding:4px 5px;background:#fff;color:var(--ink);
+}
+.photo-item .rm{
+  position:absolute;top:4px;right:4px;background:rgba(20,20,20,.65);color:#fff;border:none;border-radius:5px;
+  width:20px;height:20px;font-size:12px;line-height:1;display:flex;align-items:center;justify-content:center;
+}
+.photo-add-btn{
+  position:relative;
+  height:88px;border:1.5px dashed var(--line-2);border-radius:7px;background:#fff;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;gap:4px;
+  cursor:pointer;user-select:none;
+}
+.photo-add-btn:hover{border-color:var(--amber);color:var(--navy);background:#E8F3FF;}
+.photo-add-btn input[type=file]{
+  position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0,0,0,0);white-space:nowrap;border:0;
+}
+
+.cam-overlay{position:fixed;inset:0;background:#000;z-index:400;display:flex;flex-direction:column;}
+.cam-overlay video{flex:1;width:100%;height:100%;object-fit:cover;background:#000;}
+.cam-top{
+  position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;
+  padding:16px 16px calc(16px + env(safe-area-inset-top,0px));
+  padding-top:calc(16px + env(safe-area-inset-top,0px));
+  background:linear-gradient(rgba(0,0,0,.55),transparent);
+}
+.cam-icon-btn{
+  background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:50%;
+  width:42px;height:42px;font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;
+}
+.cam-counter{color:#fff;font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-size:12.5px;background:rgba(0,0,0,.45);padding:5px 12px;border-radius:20px;}
+.cam-bottom{
+  position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:22px;
+  padding:22px 16px calc(22px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(transparent,rgba(0,0,0,.6));
+}
+.cam-shutter{
+  width:68px;height:68px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.45);
+  flex-shrink:0;
+}
+.cam-shutter:active{background:var(--amber);}
+.cam-msg{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;
+  color:#fff;font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-size:13px;padding:30px;
+}
+
+.empty-hint{color:var(--muted);font-size:13px;font-style:italic;padding:6px 2px;}
+
+.action-bar{
+  position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);
+  padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  box-shadow:0 -2px 8px rgba(0,0,0,.04);
+}
+.btn-green{background:#1F7A4D;color:#fff;border:1.5px solid #1F7A4D!important;}
+.btn-green:hover{background:#18633E;}
+.btn-restore{background:#B3261E;color:#fff;border:1.5px solid #B3261E!important;}
+.btn-restore:hover{background:#8F1E18;}
+.btn-restore-outline{background:#fff;color:#B3261E;border:1.5px solid #B3261E!important;}
+.ab-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.ab-backup{display:flex;align-items:center;gap:8px;border-left:2px solid var(--line-2);padding-left:12px;}
+.ab-right{display:flex;gap:8px;flex-wrap:wrap;}
+@media (max-width:640px){
+  .action-bar{padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));gap:6px;}
+  .ab-left{width:100%;justify-content:space-between;gap:8px;flex-wrap:nowrap;}
+  .ab-backup{border-left:none;padding-left:0;flex-wrap:wrap;justify-content:flex-end;gap:2px 8px;}
+  .ab-right{width:100%;flex-wrap:nowrap;}
+  .ab-right .btn{flex:1;padding-left:8px;padding-right:8px;}
+}
+.save-indicator{font-family:'IBM Plex Mono',ui-monospace,'Courier New',monospace;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);}
+.dot.pending{background:var(--amber);}
+
+.hazard-divider{height:5px;background:var(--amber);border-radius:3px;margin:0 0 18px;}
+
+@media (max-width:640px){
+  .topbar{flex-direction:column;align-items:stretch;}
+  .topbar-actions{justify-content:flex-start;}
+}
+
+.modal-overlay{
+  position:fixed;inset:0;background:rgba(0,21,72,.55);z-index:300;
+  display:flex;align-items:center;justify-content:center;padding:20px;
+}
+.modal{
+  background:#fff;border-radius:12px;max-width:520px;width:100%;
+  padding:24px 24px 20px;box-shadow:0 20px 50px rgba(0,0,0,.35);
+  border-top:5px solid var(--amber-bright);
+  max-height:85vh;overflow-y:auto;
+}
+.toast{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  background:var(--navy-3);color:#fff;padding:11px 18px;border-radius:8px;font-size:13.5px;
+  border-left:4px solid var(--amber-bright);z-index:200;box-shadow:0 6px 18px rgba(0,0,0,.25);
+  display:flex;align-items:center;gap:10px;
+}
+.spin{width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top-color:var(--amber-bright);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ============================================================
+   INSPECTORHOGAR — App de inspección de siniestros hogar
+   ============================================================ */
+
+const TIPOS_SINIESTRO = [
+  {v:'sismo', l:'Sismo', c:'sismo'},
+  {v:'viento', l:'Viento, lluvia o inundaciones', c:'viento'},
+  {v:'canerias', l:'Rotura de cañerías', c:'canerias'},
+  {v:'incendio', l:'Incendio', c:'incendio'},
+  {v:'otro', l:'Otro', c:'otro'},
+];
+const TIPOS_PROPIEDAD = [
+  {v:'casa', l:'Casa'},
+  {v:'depto', l:'Departamento'},
+  {v:'comercial', l:'Comercial'},
+  {v:'comun', l:'Áreas comunes'},
+];
+const TIPOS_DANO = [
+  'Grietas / fisuras estructurales en muros',
+  'Grietas / fisuras no estructurales en muros',
+  'Grietas / fisuras estructurales en cielo',
+  'Grietas / fisuras no estructurales en cielo',
+  'Sello cornisas',
+  'Sello y fijación marco puerta',
+  'Sello y fijación marco ventana',
+  'Sello en guardapolvos',
+  'Cerámicas fisuradas',
+  'Cerámicas desprendidas',
+  'Fragüe fisurado',
+  'Humedad / filtración de agua',
+  'Filtración por techumbre',
+  'Escurrimientos en muros',
+  'Rotura de cañerías',
+  'Rotura de vidrios',
+  'Daño en cielo entretecho',
+  'Daños en revestimientos',
+  'Daños en pisos / pavimentos',
+  'Daños en instalación eléctrica',
+  'Daño por hollín / incendio',
+  'Daño en mobiliario fijo',
+  'Colapso parcial',
+  'Daño en contenido',
+  'Otro',
+];
+const UNIDADES = ['m²','ml','m³','un','%','global'];
+
+/* ---------- estado ---------- */
+let view = 'list';           // 'list' | 'editor'
+let index = [];              // [{id, cliente, direccion, comuna, tipoSiniestro, tipoPropiedad, fecha, nRecintos, nDanos, nFotos}]
+let current = null;          // inspección abierta
+let fotoCache = {};          // {fotoId: dataUrl}
+let dirty = false;
+let saveTimer = null;
+let loadingOverlay = false;
+let lastBackupAt = 0;
+let persistGranted = null;
+let driveSync = {h:{}, f:{}, u:{}};
+let driveOp = false;
+const driveConflicts = {};
+const driveUnsynced = new Set();
+let lastDriveAt = 0, driveError = '', driveBusy = false, driveTimer = null, driveUnconfirmed = false;
+const drivePending = new Set();
+
+const LOGO_DATA_URI = 'data:image/png;base64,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Il5++eU//vTjWWedVVBQsHPnLkRUwhVj7Kmnnrr00ssKClpNmjSpqOhAMBj0eDxjx46dOXPm6adP6dev30MPPXTjjTcAQHFx8bx5895999133nkbANVXzvnWrVunnje1devCSSefUlFeoetaVVXVggULSktL1XQtW758ydIlALB58+bffptrGBEZrFWrguHDh1dXVy9YsKBXrz4DBgxyuZIffvjha665tm2bNqeffvrSP5ZOmDBh8+ZNADB37tzly5f3799/165dxx133ObNGy0Wy7fffWcY4SGDBw8cOCgvL2/+/Hn/+Md1gwcPHD9u/K5duyLx0apvx/btCxYs6Nev37Bhwzp27Jifn5+fn3/VVVeFw+Fly5Y9/vgTY8aM1XV9/oLf16xZM2LEiN2795x++hmbNm0KBgNzf/89Oydn0OBBvfv0RcRdu3bNnz+/Z48eOTk5M2bc9sQTj2VlZQ0aNCgjI2P+/PktW7YcOnRYTk7OokWLjj/+uNLSkilTzrTZbeefP+2TTz5BxMsuu+yzz2ZOmXJGl65dd+zccTSDEH79dQ5FJfujjcLhMBG9/vrrVhsvLi7avXt3bl5OYWFBVlaW2+3ZsmUL53zBggU+n8/lck2dOrXO6TfddJMzyRn/y5DBg/v368M5fvzxR0TUu3evv/3tIiK65JJL8vPziWjx4sWcs31798ROeeKJxznnaiSdOrY/8cTjiWjggP7dunZRB4RCoRYt8saPH0tErQpajR03trbeIonI6/Xm57c444wz4v/0/PPPA8CsWbPU16uvvspq1T0ez/z58zMz03v16l5Y2EoI8fPPP3HOy8vLfvjhBwD444+lsSssWrSIc/7dd9+pr+PHjx8+fDgR3XjjDbm5OW63OzYAIpoxYwbXNfXZ7XZnZ2ced9yx6uvWrVsZYzfffBMRDRgwYMCAAYqrA8Abb7xBRFab9dXXXond995777Fa9crKivov67HHHnM6HfGPX1VVlZycfOmllw4YMKBHjx6RoU4YN2TQQCIqKSlhjL/11ptr1qxmjG/fvj127uuvv845V+Pv3LnD8OFD1e/z58/nnG/cuFF9PemkE1q2bOHz+dTXjp069h/Qj4hatWqlHuToJ0ZwtJOUMtZowOPx3XLLzRUV5Y8++nBKSooQwm63r1+/zu12X3jhhR6P++2333777bfVemWM+by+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BgOx/LTrrruuW7eu3bp1GTFi+GuvvabG9scff/To0b1Tpw6FrQu6dOm0b9++GHPbtGnThAnjClq1LChodeutMxDZ5Zdf1rFjxzZtCvPycu+88w61jN59951+ffu0LmjRtk3rJx5/DADuuOP2QYMHBoNBANi7d2/37t3fe+89RD5lymmdOnVq377tyJEjvv32G0SUUlRUVFxxxeWFhfltWuefftrkLVu2qNl+9ZVX8vPzs7Ky+vXrt3DhQmWrBICFCxf26dNn9WrVX40mTjz+5ptvVqeUlJT07du3W7duu3btUr+89dabPXp079mzW89e3S6++KK9e/cAwIwZt0yZcmpFeXnHjh1btmzZu3evbt265OXl3nLLDHXNCy6Y3qlTp++++1Y5FRBxx44dkyefmpWVk5mZfcopp4TD4RtuuFEFpiHimjVrJh5/bNvW+e3bFVx/3d+rq6sBYPXq1d26dTv55JNDoRARLVy4sEePHrGne/LJJzt37vzYY4+pr16vt3fv3v/617+UtRkAFi9e3Kt3rx49u7dpU9ilS6eqqqqysrJJp0xqmZvVtrDV7bfOOFjGflh1wiMnjqpn3r9/36pVq+69924izMnJBoBt27atXr3mtttmHHvscUlJSRs2bFDLRa1+zvnrr7928cWXHHPMseefP+3bb78lAiHEaadNXr5i+V133CGluPf++/bu2/vdtz/6/f7ly1ecfvppPbp3f/XVV88444wDB4qCweDKlasuu+xim836+ONPBkPhp596ZvbsX0888cRBgwfeeuttc3777R//uN5isV5xxZW33HLzzJkzH3zwwR07dlRUVGhajeNh8+bNBw4cuPrqq5ctW/a3v/1t1aqVTz31dHV19Zo1a8+bem6H9h0Q0el0xLbqG274x7p1a2+/487ly1eo3zZs2FBWVnb11X8Xwhg4cBAAvPDC81dcceUxE8adP/W8DRs36xYdALZv37561WqVUBsKhdauXVtSUgoAq1av9vl8F1140Ucf//v0009fu3ZdmzZtpkyZMmvWrLvvvtOq6w888MDGjeuXr1i9ZcuWiy+55JRTJvXt2+/nn3+OOXWUp2fFihXK6wgAq9eucSZFKsN///33K1eskEBffPHF1VdfDQAHDhxYs2bt3Xfd4fZUP/X006Fw8K033925c8faNWusNttZZ51VVVX19NNP9+7da/r0C4YOHaoG/8UXXxhG+NXXXj7++ImMMa/Xe8IJEzdu3HTXXXeVlZVt3bpV0yy7du1as2a18itMnHicEQ7eMuPWPbt3P/b4k0XFpe+++77H4163bt26deveeeediy66qKqqas2aNSpdKxQKvf32myUlxc8//9xVV11lt9uFECtXrlQ7oHouj8ezauWq6RdMa9+uPQAkJSVdcsnFP/344xOPPbp69Wqfz5dQXf9vOetn/Xqk/JjKvXv//fdmZqbH/37mWWf27tUjNcXx4IP3E9FJJ504adIklbGmlJ+OHdv37t0r/pRffvkFAD777DP19c03Xld757Zt2xDx+++/I6J7771XvYxFixYxxjZt3kREE084vmvXTkR0+umn5ebmeL0edYXhI4a3bdeOiEaMHNmmbds6I1f+5UmTJg0bNiySsXHzTWoBLVu2jDG2fv36+s/bq3ePY489Jv6XCRPGjx07Jva1uro6IyO9zjFEdMklF+fkZKlEgR3btzPGnnvuOSLq3r3raadNVokFADDnt9lr164FgGeffVad+PkXnwPA7Nm/LlmyBABmzpxZ/ynmzJlttWnKD05EPXt2P++8c6OO+3FTpkw597xz+/bvG8spychIVZ/HjBk5YEBfIrroogt69OgWu2xSkvOuu+6IfX3sscfy8/OfevpfTqetqOgAEX300b8B4JNPPokfzLRp53fs2J6Innv2WQCYO3duNKbiJsWTV6xYkZGV1rVr5xYtWoRCoblzf7dZ9TWrV6vHdzrsb731JgB8/fXXRFRZWZmennbXXXcRUSAQIKLffvuNMbZixfLYHfv07TVgQH8zi0KxCF5eXtmlS+fCwkIlkrmrqwcMHHTFlX9/8IEHQ6EQ5zwcDsXk+IqKil27dh177HFqfpVwsm7dWsZZ3759VQRGn779ENnatWsZYzab9cYbrx8wsO+99951+eWXOp1Oj8cjSb7y8ksPP/zw7F9nHz9xIgBs3bq1W7duKg5OSjl8+Ihdu3cFg8Frr7lm+7ZtLVrkPfvsM8GAn0jGCy0qUEZKcfzxxyPi5s2blV568sknd+zY8bjjjolFVALARRde/MMPP/bp0+ujj/6tfklJTp4/b363bl0LCws++eST8oqKsrLy0047PWyEn376qaeffvrjj/8dm6eY1z+WLWG1Wrds2fLyyy898MD9KSmunj16Llu2nDHWu09vYRiGYfTq2YshqqjaTp07nXrqqedPPX/jxo21jS5gtdjOPufMfv37Dh48aOPGTcp5WFFRMWfOnLPOOuvSSy5Z/seyqESKXq9v0KD+3bp1mT9vwY033gwAwWBIiSqGYVRUVOi67vcHDMNQ8vPbb789ePDgK6+4yu8PffXVV0S0bNlSu902atQowzDC4bA6lzGmRrRy1cqsrLTevXur5JIRw4apibXoejAQvO222/ft2/fKKy+npKSEw2FJEgA++eTjzKys88+f1q5d27fffjvO91jzpgzDQISzzjqrU6dOY8aMJqJrr/nHkiVL+/Xt/sH778YSvv6ihhkhBAIMGjR4/PjxnTt3AQCLxVJRWXHzzTOCoeAzzzzlcrnii7soe4PT6VCmLbXKw4YBBMIQcZZAIIoc0LZtuyFDhnXs1GHNmjVer0fXdQR49dXXZsyY0bNnz4cefBgALBZNtaOvcc0hKy8rnzx58syZM/PyWlx99d+vuvpKAIwv/RI1zIIIC3Wisnl06tRpxIgR/fr1i/cHXn311Z988jHn/Mwzz3rwwQcAQEiZnJw8bNiI8eMntGrVKhgIIKLFovt9/vvuu/eaa6659967ldlA17WYwIJMpXaArlt27Nh+2223fv/9dx999FFqalooHKJYM2uliwJ4PB6r1frTjz9deeUV77z7zpgxo7dt2xZvCzGMcM8ePUeNHDVs2FC73a7CaH/88UfDMHw+n7u6GhG//vorIhLCQGQjRowaMWKEMylp1qxZACCEDIVCAKRSHDjXVOC41Wrdtm3b6tWrMzMz5s9fkJWd+eGHHyibk91ujflF65fSoTivqbI1CSm4pnncvpGjRl15xeUPPnDf3n177Xa72i+++uqrrKzsOXPmdOjQ4Zdffw4Gg1arlQgUt1cClJRSCFlY2HrYsGFDhgyVUp5//rSvv/4SAM85d+rtt90c/2b/2/Tzz78cWXH0rrvudDrttcTRM8849tgJRHTzTTempbp69up+yimTYscHAoHCwvzTT58cf8oXX34BAF9++aX6+t577ymTw86dO9V6IiKVZDh//rxVq1Yj4s8///Twww+lp6cXFRUR0ZQpp+W3aqmCxZWgWFDQSrFZRddff53VpqlSDmokJ5xwQv/+EXlGJU/t3r171aqVALhhw8Y6Dxvba4no3HPPycvLIaJTJp08Yfy42O8HDhzgGps2LZKdfMGFF/Tr25OIrr/++pycrFA4TETbt28HgDfeeJ2IunTtMnb8+F27dqWmpj7xxGNK6AKA1157VV1BPbJKzFW0bfs2XecPPfRATE6bO/c3i6UmR7Zbj26nnXYaEU2ePBkAdI1bdG6x8IkTjyOiRx99JDU1JZaFrCB0/rSpha0L1BJyu905Odm33jpDHfPss8/EbI+ImJqW7PP53v/gPURYvnx5/PxcdNGFbdu2IaInn/wnAKxevUr9ftvttylz1Nq1a61WffPmTaWlZWnprsmTJ2VlZ27ZsnnDhg26xaJu4XDYuIazfplFJFNSXI888lDs+j/99BMiLl++rP46nDr1HFeSpU4O9H+Tjryzngi8Xv/zzz/HGEtLSz/zzDMDAX8oFCaiG2+6+a133l61ck37dh3VWxRCWK3W8847/4EHHrzvvnv69u23fPkfxxxz3IRxE/Jb5V9wwfTHH39CSnHdddd37NhhwIABSkf64IP3tm3b/P777yODli3zi4uLFZBuvPGm++67f/r06d9+++0FF1z08cefnnXmGeefP33u77/99NPP9957t67rF144rVOnzp07dV67dnV2dqbD4Yjfubdv3/7KKy+vWLH8+edfnDZtWn5+/s6dOwDo9ddf7dChAyKeddbZKsnA43Gfd955o0eP6tChw6pVK3JycgBAkty2dfOrr77i9fq6d+82btz4s88556233snPzx88ePCG9evc7moAGDNmzBNPPHHD9deOHz/hjddf13WurDjhUNjtdrdq1eq22269/vobjz/+hKFDh/bu3evqq68mKS1W2w033JCWlnb66af//PPPL7zwwpQpp1VUlIfDorCwNUQLJRmGEQqJ0rLStkZbAPC43ZquBYPBmTNnnnPOOffffz8ivvP2m3fdfU9VVZXNZnO7q1R63rvvvtexY0cA8Pl8/kBNu89gMBRTH9555+3OnTt//fXXjLFVq1adcsopX3z++QknnJiekTJ9+nm33HJrMBjcuXPnnXfebRiG2hROmXTKzbfcMnny5AceeGD//gMP3P/A0KFDWrRosWfPHiLh8Xjat+/w96v/cc899+q6puv622+/FQ6FlixZkp2d7fV6hw0d9MlHH44dMxYR58yZk5GR5Xa7hwwZouQUlSHJGTtv6vkzZtzQpk37du3arV273uVKs1gsR4wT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';
+/* icono del logo en alta resolución (fondo transparente) para el PDF */
+const PDF_ICON_DATA_URI = LOGO_DATA_URI;
+const app = document.getElementById('app');
+
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- storage helpers (IndexedDB — funciona offline en Safari/Chrome, iOS y Android) ---------- */
+let dbPromise = null;
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve,reject)=>{
+    if(!window.indexedDB){ reject(new Error('IndexedDB no disponible')); return; }
+    const req = indexedDB.open('InspectorHogarDB', 1);
+    req.onupgradeneeded = ()=>{
+      const db = req.result;
+      if(!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', {keyPath:'key'});
+    };
+    req.onsuccess = ()=> resolve(req.result);
+    req.onerror = ()=> reject(req.error);
+  });
+  return dbPromise;
+}
+async function storageGet(key){
+  try{
+    const db = await openDB();
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction('kv','readonly');
+      const r = tx.objectStore('kv').get(key);
+      r.onsuccess = ()=> resolve(r.result ? r.result.value : null);
+      r.onerror = ()=> reject(r.error);
+    });
+  }catch(e){ return null; }
+}
+async function storageSet(key, value){
+  try{
+    const db = await openDB();
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction('kv','readwrite');
+      tx.objectStore('kv').put({key, value});
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }catch(e){ return false; }
+}
+async function storageDelete(key){
+  try{
+    const db = await openDB();
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction('kv','readwrite');
+      tx.objectStore('kv').delete(key);
+      tx.oncomplete = ()=> resolve(true);
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }catch(e){ return false; }
+}
+
+async function loadIndex(){
+  const raw = await storageGet('index', false);
+  index = raw ? JSON.parse(raw) : [];
+  const lb = await storageGet('lastBackupAt', false);
+  lastBackupAt = lb ? parseInt(lb,10) : 0;
+  const ld = await storageGet('lastDriveAt', false);
+  lastDriveAt = ld ? parseInt(ld,10) : 0;
+  try{ const ds = await storageGet('driveSync', false); driveSync = ds ? JSON.parse(ds) : {h:{}, f:{}, u:{}}; }catch(e){ driveSync = {h:{}, f:{}, u:{}}; }
+  if(!driveSync.h) driveSync.h = {}; if(!driveSync.f) driveSync.f = {}; if(!driveSync.u) driveSync.u = {};
+  if(driveSync.v !== 3){ driveSync = {h:{}, f:{}, u:{}, v:3}; await storageSet('driveSync', JSON.stringify(driveSync), false); }
+}
+async function saveIndex(){
+  await storageSet('index', JSON.stringify(index), false);
+}
+function summarize(insp){
+  let nDanos=0, nFotos=(insp.propiedadFotos||[]).length;
+  insp.recintos.forEach(r=>r.danos.forEach(d=>{ nDanos++; nFotos += d.fotos.length; }));
+  return {
+    id: insp.id, cliente: insp.meta.cliente||'', direccion: insp.meta.direccion||'',
+    comuna: insp.meta.comuna||'', tipoSiniestro: insp.meta.tipoSiniestro, tipoPropiedad: insp.meta.tipoPropiedad,
+    fecha: insp.meta.fecha||'', nRecintos: insp.recintos.length, nDanos, nFotos, updatedAt: Date.now(),
+    finalizado: !!insp.meta.finalizado,
+  };
+}
+async function persistCurrent(){
+  if(!current) return;
+  await storageSet('insp_'+current.id, JSON.stringify(current), false);
+  const sum = summarize(current);
+  const i = index.findIndex(e=>e.id===current.id);
+  if(i>=0) index[i]=sum; else index.unshift(sum);
+  await saveIndex();
+  dirty = false;
+  updateSaveIndicator();
+  scheduleDriveBackup(current.id);
+}
+function scheduleSave(){
+  dirty = true;
+  updateSaveIndicator();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(persistCurrent, 650);
+}
+function updateSaveIndicator(){
+  updateDriveIndicator();
+  const el = document.getElementById('saveInd');
+  if(!el) return;
+  el.innerHTML = dirty
+    ? '<span class="dot pending"></span> Guardando…'
+    : '<span class="dot"></span> Guardado';
+}
+
+/* ---------- configuración de envío por correo ---------- */
+/*
+  Esta app no tiene servidor propio (funciona 100% en el navegador/dispositivo).
+  El envío del PDF por correo se hace con un "Google Apps Script" propio como
+  mensajero (gratis, ligado a una cuenta de Gmail): recibe el PDF desde esta app
+  y lo reenvía por Gmail con el archivo adjunto y/o un link de Google Drive si
+  el informe pesa mucho. Los pasos (una sola vez) están en
+  "google-apps-script-instrucciones.md"; la URL resultante se pega en
+  "Configurar envío por correo".
+
+  Detalle técnico: los Web Apps de Apps Script no permiten configurar CORS en
+  la respuesta, así que el envío se hace con fetch en modo "no-cors": la
+  petición SÍ llega y el correo SÍ se manda, pero el navegador no puede leer la
+  respuesta para confirmarlo. Para verificarlo, revisa la carpeta "Enviados" de
+  la cuenta de Gmail usada en el script.
+*/
+
+const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxFBdxVykIvSe9nzTti1tvDWH0AFCaoWo_lkzfUS2al4nHb3sK49RUNEx-c2B7ry5DS/exec';
+const DEFAULT_EMAILS = 'asesoriasrjb@gmail.com';
+let settingsCache = null;
+async function loadSettings(){
+  if(settingsCache) return settingsCache;
+  const raw = await storageGet('settings', false).catch(()=>null);
+  settingsCache = raw ? JSON.parse(raw) : { emails: DEFAULT_EMAILS, scriptUrl: DEFAULT_SCRIPT_URL };
+  if(!settingsCache.emails) settingsCache.emails = DEFAULT_EMAILS;
+  if(!settingsCache.scriptUrl) settingsCache.scriptUrl = DEFAULT_SCRIPT_URL;
+  return settingsCache;
+}
+async function saveSettings(s){
+  settingsCache = s;
+  await storageSet('settings', JSON.stringify(s), false);
+}
+
+function openSettings(){
+  loadSettings().then(s=>{
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'settingsOverlay';
+    overlay.innerHTML = `
+      <div class="modal">
+        <h2 class="section-title" style="margin-bottom:6px;">⚙ Configurar envío automático por correo</h2>
+        <p style="color:var(--muted);font-size:13px;margin:0 0 16px;">
+          Al presionar "Finalizar y enviar inspección" el informe en PDF se enviará automáticamente
+          al/los correo(s) que indiques aquí.
+        </p>
+        <div class="field-grid">
+          <div class="field full">
+            <label>Correo(s) destinatario(s) — separados por coma</label>
+            <input type="text" id="cfgEmails" value="${escapeHtml(s.emails)}" placeholder="ejemplo1@correo.com, ejemplo2@correo.com">
+          </div>
+        </div>
+        <div style="background:#EAF3FA;border:1px solid var(--line-2);border-radius:8px;padding:12px 14px;margin:16px 0;font-size:12.5px;color:var(--ink);">
+          <b>Envío por Google Apps Script (Gmail)</b><br>
+          Sigue los pasos de "google-apps-script-instrucciones.md" (una sola vez) y pega aquí la
+          URL que te da Google al final ("Implementar" → "Nueva implementación" → "Aplicación web").
+        </div>
+        <div class="field-grid">
+          <div class="field full">
+            <label>URL del Google Apps Script (Web App)</label>
+            <input type="text" id="cfgScriptUrl" value="${escapeHtml(s.scriptUrl||'')}" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+          </div>
+        </div>
+        <div style="background:#EAF6EF;border:1px solid #B7DEC9;border-radius:8px;padding:12px 14px;margin:16px 0;font-size:12.5px;color:var(--ink);">
+          <b>☁ Respaldo automático en Google Drive</b><br>
+          Cada vez que editas un informe, se guarda solo una copia (con fotos) en tu Drive.
+          Sigue los pasos de "instrucciones-respaldo-drive.md" (una sola vez) y pega aquí la URL. No compartas esa URL con nadie.
+        </div>
+        <div class="field-grid">
+          <div class="field full">
+            <label>URL del respaldo en Drive (Web App)</label>
+            <input type="text" id="cfgBackupUrl" value="${escapeHtml(s.backupUrl||'')}" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+          </div>
+        </div>
+        <div style="border:1px solid var(--line-2);border-radius:8px;padding:12px 14px;margin:0 0 16px;font-size:12.5px;">
+          <b>📁 Carpeta para los Word (opcional)</b><br>
+          Los Word de "Notas en Word" se guardan directamente en la carpeta que elijas (solo funciona en Chrome o Edge en el computador).
+          <div style="margin-top:6px;">Carpeta actual: <b id="wordDirName">…</b></div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-outline btn-sm" data-action="word-dir-pick">📁 Elegir carpeta</button><button class="btn btn-ghost btn-sm" data-action="word-dir-clear">Quitar</button></div>
+        </div>
+        <div style="border:1px solid var(--line-2);border-radius:8px;padding:12px 14px;margin:0 0 16px;font-size:12.5px;">
+          <b>💾 Copia en archivo (opcional)</b><br>
+          Descarga un archivo .json con todos tus informes y fotos, como copia extra guardada fuera de la app.
+          <div style="margin-top:8px;"><button class="btn btn-outline btn-sm" data-action="backup-export">💾 Descargar copia en archivo</button></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
+          <button class="btn btn-ghost" data-action="close-settings">Cancelar</button>
+          <button class="btn btn-amber" data-action="save-settings">Guardar configuración</button>
+        </div>
+      </div>
+    `;
+    app.appendChild(overlay);
+    refreshWordDirLabel();
+  });
+}
+function closeSettings(){
+  const el = document.getElementById('settingsOverlay');
+  if(el) el.remove();
+}
+async function saveSettingsForm(){
+  const prevUrl = ((await loadSettings()).backupUrl || '');
+  const s = {
+    emails: document.getElementById('cfgEmails').value.trim(),
+    scriptUrl: document.getElementById('cfgScriptUrl').value.trim(),
+    backupUrl: document.getElementById('cfgBackupUrl').value.trim(),
+  };
+  await saveSettings(s);
+  if(prevUrl !== (s.backupUrl || '')){
+    // otra cuenta/URL de Drive: lo "ya respaldado" era del Drive anterior, así que se empieza de cero
+    driveSync = {h:{}, f:{}, u:{}, v:3};
+    await saveDriveSync();
+    drivePending.clear();
+    Object.keys(driveConflicts).forEach(k=>delete driveConflicts[k]);
+    driveError = ''; driveUnconfirmed = false; lastDriveAt = 0;
+    await storageSet('lastDriveAt', '0', false);
+    await refreshUnsynced();
+  }
+  closeSettings();
+  toast('Configuración guardada ✓');
+  if(s.backupUrl){ drivePending.size ? flushDriveBackups() : null; if(view==='list') render(); }
+}
+
+/* envía el PDF por correo usando el Google Apps Script configurado */
+async function sendPDFByEmail(doc, filename, meta, emails){
+  const s = await loadSettings();
+  if(!s.scriptUrl){
+    return { sent:false, reason:'no_script', message:'falta la URL del Google Apps Script' };
+  }
+  return sendPDFViaAppsScript(doc, filename, meta, emails, s.scriptUrl);
+}
+
+async function sendPDFViaAppsScript(doc, filename, meta, emails, scriptUrl){
+  const pdfBase64 = doc.output('datauristring').split(',')[1]; // solo el base64, sin el prefijo data:...
+  const payload = {
+    to: emails.join(','),
+    subject: 'Informe de inspección — ' + (meta.cliente || meta.direccion || 'Asesorías RJB'),
+    body: 'Se adjunta el informe de inspección de siniestro generado en Asesorías RJB — Ingenieros Consultores.\n\n'
+        + 'Cliente: ' + (meta.cliente || '—') + '\n'
+        + 'Dirección: ' + (meta.direccion || '—') + '\n'
+        + 'Tipo de siniestro: ' + labelTipoSiniestro(meta.tipoSiniestro) + '\n'
+        + 'Fecha: ' + (meta.fecha || '—'),
+    filename: filename,
+    pdfBase64: pdfBase64,
+  };
+  try{
+    // "no-cors": los Web Apps de Apps Script no devuelven cabeceras CORS, así
+    // que no se puede leer la respuesta desde el navegador; esto solo evita
+    // que fetch tire un error, pero no confirma el envío real.
+    await fetch(scriptUrl, {
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'text/plain;charset=utf-8'}, // evita el preflight de CORS
+      body: JSON.stringify(payload),
+    });
+    return { sent:true, method:'apps-script', unconfirmed:true };
+  }catch(err){
+    return { sent:false, method:'apps-script', reason:'error', message:String(err && err.message || err) };
+  }
+}
+
+/* ---------- finalizar inspección ---------- */
+async function finalizeInspection(){
+  if(!current) return;
+  await persistCurrent();
+  showLoading(true, 'Generando informe PDF…');
+  let doc, filename;
+  try{
+    ({doc, filename} = await buildPDFDoc());
+  }catch(err){
+    showLoading(false);
+    toast('No se pudo generar el PDF. Revisa tu conexión a internet e inténtalo de nuevo.');
+    console.error(err);
+    return;
+  }
+  doc.save(filename); // descarga siempre, sin importar el correo
+  current.meta.finalizado = true;
+  current.meta.finalizadoAt = Date.now();
+  await persistCurrent();
+
+  const s = await loadSettings();
+  const emails = (s.emails||'').split(',').map(x=>x.trim()).filter(Boolean);
+  let emailResult = {sent:false, reason:'no_emails'};
+  if(emails.length){
+    showLoading(true, 'Enviando por correo…');
+    try{ emailResult = await sendPDFByEmail(doc, filename, current.meta, emails); }
+    catch(err){ emailResult = {sent:false, reason:'error'}; console.error(err); }
+  }
+  showLoading(false);
+  render();
+  showFinalizeModal(emailResult, emails);
+}
+
+function showFinalizeModal(emailResult, emails){
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'finalizeOverlay';
+  let emailLine;
+  if(!emails.length){
+    emailLine = 'No se envió por correo: no has configurado destinatarios (botón "Configurar envío por correo" en Mis informes).';
+  } else if(emailResult.sent && emailResult.unconfirmed){
+    emailLine = 'Solicitud de envío mandada a: ' + emails.join(', ') + ' vía Google Apps Script (con el PDF adjunto y/o un link de Google Drive si el informe pesa mucho por la cantidad de fotos). '
+      + 'No se puede confirmar la entrega desde la app — revisa la carpeta "Enviados" de la cuenta de Gmail usada en el script si quieres verificarlo.';
+  } else if(emailResult.sent){
+    emailLine = 'Correo enviado automáticamente a: ' + emails.join(', ') + ' con el PDF adjunto.';
+  } else {
+    emailLine = 'El PDF se descargó correctamente, pero el envío automático por correo falló'
+      + (emailResult.message ? (': ' + emailResult.message) : '')
+      + '. Revisa la configuración de envío (botón "Configurar envío por correo" en Mis informes).';
+  }
+  overlay.innerHTML = `
+    <div class="modal">
+      <h2 class="section-title" style="margin-bottom:10px;">✓ Inspección finalizada</h2>
+      <p style="margin:0 0 10px;">El informe en PDF se descargó a tu dispositivo.</p>
+      <p style="margin:0 0 16px;color:var(--muted);font-size:13.5px;">${escapeHtml(emailLine)}</p>
+      <p style="margin:0 0 16px;color:var(--muted);font-size:13px;">Puedes seguir abriendo y modificando este informe cuando quieras; "finalizar" no lo bloquea.</p>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-ghost" data-action="back-list-from-modal">← Volver al inicio</button>
+        <button class="btn btn-amber" data-action="close-finalize-modal">Seguir editando esta inspección</button>
+      </div>
+    </div>
+  `;
+  app.appendChild(overlay);
+}
+function closeFinalizeModal(){
+  const el = document.getElementById('finalizeOverlay');
+  if(el) el.remove();
+}
+
+/* ---------- fotos ---------- */
+function compressImage(file, maxDim, quality){
+  maxDim = maxDim||1500; quality = quality||0.72;
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = e=>{
+      const img = new Image();
+      img.onload = ()=>{
+        let w=img.width, h=img.height;
+        if(w>h){ if(w>maxDim){ h = Math.round(h*maxDim/w); w=maxDim; } }
+        else { if(h>maxDim){ w = Math.round(w*maxDim/h); h=maxDim; } }
+        const canvas = document.createElement('canvas');
+        canvas.width=w; canvas.height=h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0,0,w,h);
+        ctx.drawImage(img,0,0,w,h);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve({dataUrl, width:w, height:h});
+      };
+      img.onerror = ()=>reject(new Error('No se pudo leer la imagen'));
+      img.src = e.target.result;
+    };
+    reader.onerror = ()=>reject(new Error('No se pudo leer el archivo'));
+    reader.readAsDataURL(file);
+  });
+}
+async function fetchFoto(fotoId){
+  if(fotoCache[fotoId]) return fotoCache[fotoId];
+  const v = await storageGet('foto_'+fotoId, false);
+  if(v) fotoCache[fotoId]=v;
+  return v;
+}
+
+/* ---------- modelo ---------- */
+function newInspection(){
+  return {
+    id: uid(),
+    meta:{
+      tipoSiniestro:'sismo', tipoPropiedad:'casa', cliente:'', direccion:'', comuna:'', antiguedad:'', m2construidos:'',
+      poliza:'', inspector:'', fecha: todayISO(), observaciones:'',
+    },
+    propiedadFotos: [],
+    recintos: [],
+  };
+}
+function findRecinto(id){ return current.recintos.find(r=>r.id===id); }
+function findDanoAny(fotoId){
+  for(const r of current.recintos) for(const d of r.danos) if(d.fotos.some(f=>f.id===fotoId)) return d;
+  return null;
+}
+
+/* ---------- navegación ---------- */
+async function openList(){
+  view='list';
+  try{ history.replaceState({view:'list'}, '', ''); }catch(e){}
+  await loadIndex();
+  render();
+}
+async function openInspection(id){
+  const raw = await storageGet('insp_'+id, false);
+  if(!raw){ toast('No se encontró el informe.'); return; }
+  current = JSON.parse(raw);
+  if(!Array.isArray(current.propiedadFotos)) current.propiedadFotos = [];
+  view='editor';
+  try{ history.pushState({view:'editor'}, '', ''); }catch(e){}
+  render();
+  // precargar miniaturas
+  const ids = current.propiedadFotos.map(f=>f.id);
+  current.recintos.forEach(r=>r.danos.forEach(d=>d.fotos.forEach(f=>ids.push(f.id))));
+  await Promise.all(ids.map(fetchFoto));
+  render();
+}
+function createInspection(){
+  current = newInspection();
+  view='editor';
+  dirty = false;
+  try{ history.pushState({view:'editor'}, '', ''); }catch(e){}
+  render();
+}
+async function duplicateInspection(id){
+  const raw = await storageGet('insp_'+id, false);
+  if(!raw) return;
+  const src = JSON.parse(raw);
+  const copy = JSON.parse(JSON.stringify(src));
+  copy.id = uid();
+  copy.meta.cliente = (copy.meta.cliente||'') + ' (copia)';
+  // duplicar fotos con nuevos ids para no compartir referencias
+  if(!Array.isArray(copy.propiedadFotos)) copy.propiedadFotos = [];
+  for(const f of copy.propiedadFotos){
+    const dataUrl = await fetchFoto(f.id);
+    const newId = uid();
+    if(dataUrl){ await storageSet('foto_'+newId, dataUrl, false); fotoCache[newId]=dataUrl; }
+    f.id = newId;
+  }
+  for(const r of copy.recintos){
+    r.id = uid();
+    for(const d of r.danos){
+      d.id = uid();
+      for(const f of d.fotos){
+        const dataUrl = await fetchFoto(f.id);
+        const newId = uid();
+        if(dataUrl){ await storageSet('foto_'+newId, dataUrl, false); fotoCache[newId]=dataUrl; }
+        f.id = newId;
+      }
+    }
+  }
+  current = copy;
+  await persistCurrent();
+  await openList();
+  toast('Informe duplicado.');
+}
+async function deleteInspection(id){
+  if(!confirm('¿Eliminar este informe de forma permanente? Esta acción no se puede deshacer.')) return;
+  const raw = await storageGet('insp_'+id, false);
+  if(raw){
+    const insp = JSON.parse(raw);
+    const fotoIds = (insp.propiedadFotos||[]).map(f=>f.id);
+    insp.recintos.forEach(r=>r.danos.forEach(d=>d.fotos.forEach(f=>fotoIds.push(f.id))));
+    await Promise.all(fotoIds.map(fid=>storageDelete('foto_'+fid,false)));
+  }
+  await storageDelete('insp_'+id, false);
+  index = index.filter(e=>e.id!==id);
+  await saveIndex();
+  render();
+  toast('Informe eliminado.');
+}
+
+/* ---------- mutaciones estructurales ---------- */
+function addRecinto(name){
+  const nombre = (name||'').trim() || 'Nuevo recinto';
+  current.recintos.push({id:uid(), nombre, collapsed:false, largo:'', ancho:'', alto:'', danos:[]});
+  scheduleSave(); render();
+}
+function insertRecinto(idx){
+  const nuevo = {id:uid(), nombre:'Nuevo recinto', collapsed:false, largo:'', ancho:'', alto:'', danos:[]};
+  const i = Math.max(0, Math.min(parseInt(idx,10)||0, current.recintos.length));
+  current.recintos.splice(i, 0, nuevo);
+  scheduleSave(); render();
+  const inp = document.querySelector('input.recinto-name[data-recinto-id="'+nuevo.id+'"]');
+  if(inp){ inp.scrollIntoView({block:'center', behavior:'smooth'}); inp.focus(); inp.select(); }
+}
+function moveRecinto(rid, dir){
+  const i = current.recintos.findIndex(x=>x.id===rid);
+  const j = i + dir;
+  if(i<0 || j<0 || j>=current.recintos.length) return;
+  const tmp = current.recintos[i]; current.recintos[i] = current.recintos[j]; current.recintos[j] = tmp;
+  scheduleSave(); render();
+  const el = document.querySelector('input.recinto-name[data-recinto-id="'+rid+'"]');
+  if(el) el.scrollIntoView({block:'center'});
+}
+function removeRecinto(rid){
+  const r = findRecinto(rid);
+  if(!r) return;
+  if(!confirm('¿Eliminar el recinto "'+r.nombre+'" y todos sus daños y fotos?')) return;
+  const fotoIds = [];
+  r.danos.forEach(d=>d.fotos.forEach(f=>fotoIds.push(f.id)));
+  fotoIds.forEach(fid=>storageDelete('foto_'+fid,false));
+  current.recintos = current.recintos.filter(x=>x.id!==rid);
+  scheduleSave(); render();
+}
+function toggleRecinto(rid){
+  const r = findRecinto(rid); if(!r) return;
+  r.collapsed = !r.collapsed;
+  render();
+}
+function addDano(rid){
+  const r = findRecinto(rid); if(!r) return;
+  r.danos.push({id:uid(), tipo:TIPOS_DANO[0], descripcion:'', cantidad:'', unidad:UNIDADES[0], fotos:[]});
+  r.collapsed = false;
+  scheduleSave(); render();
+}
+function removeDano(rid, did){
+  const r = findRecinto(rid); if(!r) return;
+  const d = r.danos.find(x=>x.id===did);
+  if(!d) return;
+  if(!confirm('¿Eliminar este daño y sus fotos?')) return;
+  d.fotos.forEach(f=>storageDelete('foto_'+f.id,false));
+  r.danos = r.danos.filter(x=>x.id!==did);
+  scheduleSave(); render();
+}
+function removeFoto(rid, did, fid){
+  if(rid==='propiedad'){
+    current.propiedadFotos = (current.propiedadFotos||[]).filter(f=>f.id!==fid);
+    storageDelete('foto_'+fid,false);
+    delete fotoCache[fid];
+    scheduleSave(); render();
+    return;
+  }
+  const r = findRecinto(rid); if(!r) return;
+  const d = r.danos.find(x=>x.id===did); if(!d) return;
+  d.fotos = d.fotos.filter(f=>f.id!==fid);
+  storageDelete('foto_'+fid,false);
+  delete fotoCache[fid];
+  scheduleSave(); render();
+}
+/* ---------- cámara propia (fuerza la cámara trasera) ---------- */
+/*
+  El atributo capture="environment" del <input type=file> es solo una
+  "sugerencia" para el navegador/SO — varios navegadores y dispositivos lo
+  ignoran y abren la cámara frontal igual. getUserMedia con
+  facingMode:{ideal:'environment'} es mucho más confiable porque le pide
+  explícitamente al sistema la cámara trasera. Por eso la app abre su propia
+  pantalla de cámara en vez de usar el selector nativo de archivos.
+
+  Requiere HTTPS (o localhost) para funcionar — es una restricción de
+  seguridad de los navegadores para cualquier sitio que use getUserMedia, no
+  de esta app. Si por algún motivo falla (navegador viejo, sin HTTPS, o el
+  usuario niega el permiso), cae de respaldo al selector nativo de la cámara
+  del teléfono (el mismo comportamiento que había antes).
+*/
+let camState = null; // {stream, rid, did, count, facing}
+
+async function openCamera(rid, did){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    triggerCameraFallback(rid, did);
+    return;
+  }
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+    camState = { stream, rid, did, count:0, facing:'environment' };
+    showCameraOverlay();
+  }catch(err){
+    triggerCameraFallback(rid, did);
+  }
+}
+function triggerCameraFallback(rid, did){
+  const input = document.querySelector(`input[data-camera-fallback][data-rid="${rid}"][data-did="${did}"]`);
+  if(input) input.click();
+  else toast('No se pudo acceder a la cámara en este dispositivo.');
+}
+function showCameraOverlay(){
+  let overlay = document.getElementById('cameraOverlay');
+  if(!overlay){
+    overlay = document.createElement('div');
+    overlay.className = 'cam-overlay';
+    overlay.id = 'cameraOverlay';
+    overlay.innerHTML = `
+      <video id="camVideo" autoplay playsinline muted></video>
+      <div class="cam-top">
+        <button class="cam-icon-btn" type="button" data-cam-action="close" aria-label="Cerrar cámara">✕</button>
+        <span class="cam-counter" id="camCounter">0 foto(s)</span>
+        <button class="cam-icon-btn" type="button" data-cam-action="flip" aria-label="Cambiar cámara">⟳</button>
+      </div>
+      <div class="cam-bottom">
+        <button class="cam-shutter" type="button" data-cam-action="shoot" aria-label="Tomar foto"></button>
+        <button class="btn btn-amber" type="button" data-cam-action="done">Listo</button>
+      </div>
+    `;
+    // se agrega a <body> y no a #app: render() reemplaza app.innerHTML
+    // completo cada vez que se guarda una foto, y eso borraría este overlay
+    // si estuviera dentro de #app.
+    document.body.appendChild(overlay);
+  }
+  document.getElementById('camVideo').srcObject = camState.stream;
+  document.getElementById('camCounter').textContent = camState.count+' foto(s)';
+}
+async function flipCameraFacing(){
+  if(!camState) return;
+  const nueva = camState.facing==='environment' ? 'user' : 'environment';
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal: nueva } }, audio:false });
+    camState.stream.getTracks().forEach(t=>t.stop());
+    camState.stream = stream;
+    camState.facing = nueva;
+    document.getElementById('camVideo').srcObject = stream;
+  }catch(err){ toast('No se pudo cambiar de cámara'); }
+}
+function shootCameraPhoto(){
+  if(!camState) return;
+  const video = document.getElementById('camVideo');
+  if(!video.videoWidth){ return; } // aún no carga el primer frame
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvas.toBlob(blob=>{
+    if(!blob) return;
+    camState.count++;
+    const counter = document.getElementById('camCounter');
+    if(counter) counter.textContent = camState.count+' foto(s)';
+    handleFiles(camState.rid, camState.did, [blob]);
+  }, 'image/jpeg', 0.92);
+}
+function closeCameraOverlay(){
+  if(camState){ camState.stream.getTracks().forEach(t=>t.stop()); camState = null; }
+  const overlay = document.getElementById('cameraOverlay');
+  if(overlay) overlay.remove();
+}
+
+async function handleFiles(rid, did, files){
+  const esPropiedad = (rid==='propiedad');
+  let d = null;
+  if(esPropiedad){
+    if(!Array.isArray(current.propiedadFotos)) current.propiedadFotos = [];
+    d = { fotos: current.propiedadFotos };
+  } else {
+    const r = findRecinto(rid); d = r && r.danos.find(x=>x.id===did);
+  }
+  if(!d) return;
+  showLoading(true, 'Procesando '+files.length+' imagen(es)…');
+  for(const file of files){
+    try{
+      const {dataUrl, width, height} = await compressImage(file);
+      const fid = uid();
+      await storageSet('foto_'+fid, dataUrl, false);
+      fotoCache[fid] = dataUrl;
+      d.fotos.push(esPropiedad ? {id:fid, width, height} : {id:fid, caption:'', width, height});
+    }catch(e){ /* saltar archivo con error */ }
+  }
+  showLoading(false);
+  scheduleSave(); render();
+}
+
+/* ---------- inputs con delegación (evita perder foco) ---------- */
+function handleFieldEvent(e){
+  const t = e.target;
+  if(t.dataset.metaField){ current.meta[t.dataset.metaField] = t.value; scheduleSave(); return; }
+  if(t.dataset.recintoField && t.dataset.recintoId){
+    const r = findRecinto(t.dataset.recintoId);
+    const isNum = t.matches(NUM_FIELDS_SEL);
+    if(r){ r[t.dataset.recintoField] = isNum ? t.value.replace(',', '.') : t.value; scheduleSave(); }
+    return;
+  }
+  if(t.dataset.danoField && t.dataset.recintoId && t.dataset.danoId){
+    const r = findRecinto(t.dataset.recintoId);
+    const d = r && r.danos.find(x=>x.id===t.dataset.danoId);
+    if(d){ d[t.dataset.danoField] = t.matches(NUM_FIELDS_SEL) ? t.value.replace(',', '.') : t.value; scheduleSave(); }
+    return;
+  }
+  if(t.dataset.fotoCaption && t.dataset.recintoId && t.dataset.danoId){
+    const r = findRecinto(t.dataset.recintoId);
+    const d = r && r.danos.find(x=>x.id===t.dataset.danoId);
+    const f = d && d.fotos.find(x=>x.id===t.dataset.fotoCaption);
+    if(f){ f.caption = t.value; scheduleSave(); }
+    return;
+  }
+}
+
+/* ---------- toast / loading ---------- */
+function toast(msg){
+  let el = document.getElementById('toastEl');
+  if(el) el.remove();
+  el = document.createElement('div');
+  el.id='toastEl'; el.className='toast'; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(()=>{ if(el) el.remove(); }, 2800);
+}
+function showLoading(on, msg){
+  loadingOverlay = on;
+  let el = document.getElementById('toastEl');
+  if(on){
+    if(el) el.remove();
+    el = document.createElement('div');
+    el.id='toastEl'; el.className='toast';
+    el.innerHTML = '<span class="spin"></span> '+escapeHtml(msg||'Cargando…');
+    document.body.appendChild(el);
+  } else if(el){ el.remove(); }
+}
+
+/* ---------- PDF ---------- */
+function fitBox(iw, ih, bw, bh){
+  const scale = Math.min(bw/iw, bh/ih);
+  return {w: iw*scale, h: ih*scale};
+}
+function labelTipoSiniestro(v){ const t=TIPOS_SINIESTRO.find(x=>x.v===v); return t? t.l : v; }
+function labelTipoPropiedad(v){ const t=TIPOS_PROPIEDAD.find(x=>x.v===v); return t? t.l : v; }
+
+/* ---------- números con coma o punto (iPhone con teclado en español) ---------- */
+/* Se guarda siempre con punto (igual que antes); en pantalla se muestra con coma. */
+function parseNum(v){ return parseFloat(String(v==null?'':v).replace(',', '.')); }
+function numDisp(v){ return String(v==null?'':v).replace('.', ','); }
+function sanitizeNum(v){
+  v = String(v).replace(/[^0-9.,]/g, '');
+  const i = v.search(/[.,]/);
+  return i < 0 ? v : v.slice(0, i+1) + v.slice(i+1).replace(/[.,]/g, '');
+}
+const NUM_FIELDS_SEL = '[data-recinto-field="largo"],[data-recinto-field="ancho"],[data-recinto-field="alto"],[data-dano-field="cantidad"]';
+
+/* ---------- medidas de recintos ---------- */
+function computePerimetro(r){
+  const l = parseNum(r.largo), a = parseNum(r.ancho);
+  if(!isNaN(l) && !isNaN(a) && l>0 && a>0) return 2*(l+a);
+  return null;
+}
+function computeAreaPiso(r){
+  const l = parseNum(r.largo), a = parseNum(r.ancho);
+  if(!isNaN(l) && !isNaN(a) && l>0 && a>0) return l*a;
+  return null;
+}
+function computeAreaMuros(r){
+  const l = parseNum(r.largo), a = parseNum(r.ancho), h = parseNum(r.alto);
+  if(!isNaN(l) && !isNaN(a) && l>0 && a>0 && !isNaN(h) && h>0) return 2*(l+a)*h;
+  return null;
+}
+function computeAreaMuroSimple(r){
+  const a = parseNum(r.ancho), h = parseNum(r.alto);
+  if(!isNaN(a) && a>0 && !isNaN(h) && h>0) return a*h;
+  return null;
+}
+function formatMedidas(r){ return formatMedidasPartes(r).join('   ·   '); }
+function formatMedidasPartes(r){
+  const partes = [];
+  if(r.largo) partes.push('Largo: '+r.largo+' m');
+  if(r.ancho) partes.push('Ancho: '+r.ancho+' m');
+  if(r.alto) partes.push('Alto: '+r.alto+' m');
+  const perim = computePerimetro(r);
+  if(perim!==null) partes.push('Perímetro: '+perim.toFixed(2)+' m');
+  const piso = computeAreaPiso(r);
+  if(piso!==null) partes.push('Área piso/cielo: '+piso.toFixed(2)+' m²');
+  const muros = computeAreaMuros(r);
+  if(muros!==null) partes.push('Área muros: '+muros.toFixed(2)+' m²');
+  const muroSimple = computeAreaMuroSimple(r);
+  if(muroSimple!==null) partes.push('Área muro (ancho×alto): '+muroSimple.toFixed(2)+' m²');
+  return partes;
+}
+function updateAreaDisplay(rid){
+  const r = findRecinto(rid); if(!r) return;
+  const elPerim = document.getElementById('perimetro-'+rid);
+  const perim = computePerimetro(r);
+  if(elPerim) elPerim.textContent = perim!==null ? (perim.toFixed(2)+' m') : '—';
+  const elPiso = document.getElementById('area-piso-'+rid);
+  const elMuros = document.getElementById('area-muros-'+rid);
+  const elMuroSimple = document.getElementById('area-muro-simple-'+rid);
+  const piso = computeAreaPiso(r);
+  const muros = computeAreaMuros(r);
+  const muroSimple = computeAreaMuroSimple(r);
+  if(elPiso) elPiso.textContent = piso!==null ? (piso.toFixed(2)+' m²') : '—';
+  if(elMuros) elMuros.textContent = muros!==null ? (muros.toFixed(2)+' m²') : '—';
+  if(elMuroSimple) elMuroSimple.textContent = muroSimple!==null ? (muroSimple.toFixed(2)+' m²') : '—';
+}
+
+/* Si jspdf.umd.min.js no está disponible localmente (por ejemplo, porque la app
+   se abrió/instaló sin ese archivo junto a index.html), esto lo carga desde un
+   CDN como respaldo. Requiere conexión a internet solo en ese caso puntual. */
+let jsPDFLoadPromise = null;
+function ensureJsPDF(){
+  if(window.jspdf && window.jspdf.jsPDF) return Promise.resolve();
+  if(jsPDFLoadPromise) return jsPDFLoadPromise;
+  const CDN_URLS = [
+    'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+    'https://unpkg.com/jspdf@2.5.1/dist/jspdf.umd.min.js',
+  ];
+  jsPDFLoadPromise = (async ()=>{
+    for(const url of CDN_URLS){
+      try{
+        await new Promise((resolve, reject)=>{
+          const s = document.createElement('script');
+          s.src = url;
+          s.onload = ()=> (window.jspdf && window.jspdf.jsPDF) ? resolve() : reject(new Error('jsPDF no se expuso correctamente'));
+          s.onerror = ()=> reject(new Error('No se pudo cargar '+url));
+          document.head.appendChild(s);
+        });
+        if(window.jspdf && window.jspdf.jsPDF) return;
+      }catch(e){ /* intenta el siguiente CDN */ }
+    }
+    throw new Error('No se pudo cargar el motor de PDF (jsPDF) ni localmente ni por internet. Revisa tu conexión.');
+  })();
+  return jsPDFLoadPromise;
+}
+
+async function buildPDFDoc(){
+  if(!window.jspdf || !window.jspdf.jsPDF) await ensureJsPDF();
+  {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({unit:'mm', format:'a4'});
+    const PW=210, PH=297, M=16, CW=PW-2*M;
+    const navy=[11,31,77], amber=[43,140,230], cyan=[89,188,255], muted=[100,116,139];
+
+    // precargar todas las fotos necesarias
+    const propFotos = current.propiedadFotos || [];
+    const allFotoIds = propFotos.map(f=>f.id);
+    current.recintos.forEach(r=>r.danos.forEach(d=>d.fotos.forEach(f=>allFotoIds.push(f.id))));
+    await Promise.all(allFotoIds.map(fetchFoto));
+
+    const m = current.meta;
+
+    /* ============================================================
+       DISEÑO DEL PDF — Asesorías RJB
+       Portada con bloque de marca + tabla de datos + resumen; páginas
+       interiores con encabezado/pie corporativo, recintos con medidas en
+       tarjetas y daños con fotografías en marcos.
+       ============================================================ */
+    const ink=[14,32,56], soft=[240,246,252], softBorder=[205,221,238], photoBg=[247,250,254];
+    const TOP = 34, BOTTOM = PH - 20;
+    const fmtFecha = (v)=>{ const mm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v||''); return mm ? mm[3]+'-'+mm[2]+'-'+mm[1] : (v||'—'); };
+    const recortar = (txt, maxW)=>{               // una línea, con "…" si no cabe
+      txt = String(txt);
+      if(doc.getTextWidth(txt) <= maxW) return txt;
+      while(txt.length>2 && doc.getTextWidth(txt+'…') > maxW) txt = txt.slice(0,-1);
+      return txt.trim()+'…';
+    };
+    function gradBar(x, yy, w, h){                // degradado azul → celeste
+      const n = 56, sw = w/n;
+      for(let i=0;i<n;i++){
+        const t = i/(n-1);
+        doc.setFillColor(Math.round(11+78*t), Math.round(31+157*t), Math.round(77+178*t));
+        doc.rect(x+i*sw, yy, sw+0.25, h, 'F');
+      }
+    }
+    function sectionTitle(txt, yy){               // título de sección con marca lateral
+      doc.setFillColor(cyan[0],cyan[1],cyan[2]); doc.rect(M, yy-4.4, 1.6, 6, 'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(navy[0],navy[1],navy[2]);
+      doc.text(txt.toUpperCase(), M+4.5, yy);
+      return yy + 7;
+    }
+    function banner(titulo, derecha, yy){         // barra azul marino de sección
+      doc.setFillColor(navy[0],navy[1],navy[2]); doc.roundedRect(M, yy, CW, 11, 1.6, 1.6, 'F');
+      doc.setFillColor(cyan[0],cyan[1],cyan[2]); doc.rect(M, yy+1.6, 1.8, 7.8, 'F');
+      doc.setFont('helvetica','normal'); doc.setFontSize(9);
+      const wDer = derecha ? doc.getTextWidth(derecha) : 0;
+      if(derecha){ doc.setTextColor(190,225,248); doc.text(derecha, PW-M-4, yy+7.1, {align:'right'}); }
+      doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(255,255,255);
+      doc.text(recortar(titulo, CW-12-wDer-6), M+6, yy+7.3);
+      return yy + 11 + 10;
+    }
+
+    /* ---- Portada: encabezado como la barra superior de la app ---- */
+    const dark=[7,20,51], teal=[30,125,200];
+    const icoS = 24;
+    try{ doc.addImage(PDF_ICON_DATA_URI, 'PNG', M, 11, icoS, icoS); }catch(e){}
+    const tx = M + icoS + 6;
+    doc.setFont('helvetica','bold'); doc.setFontSize(24); doc.setTextColor(dark[0],dark[1],dark[2]);
+    doc.text('Informe de inspección', tx, 23.5);
+    doc.setFontSize(13); doc.setTextColor(teal[0],teal[1],teal[2]);
+    doc.text('Asesorías RJB — Ingenieros Consultores', tx, 31);
+    doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(muted[0],muted[1],muted[2]);
+    doc.text('Informe técnico de daños por recinto', tx, 37.2);
+    // datos destacados (derecha)
+    const destac = [['N° DE SINIESTRO', m.poliza||'—'], ['FECHA DE INSPECCIÓN', fmtFecha(m.fecha)]];
+    destac.forEach(([lab,val],i)=>{
+      const by = 17 + i*14;
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(muted[0],muted[1],muted[2]);
+      doc.text(lab, PW-M, by, {align:'right'});
+      doc.setFont('helvetica','bold'); doc.setFontSize(12.5); doc.setTextColor(navy[0],navy[1],navy[2]);
+      doc.text(recortar(val, 62), PW-M, by+5.8, {align:'right'});
+    });
+    gradBar(0, 46, PW, 2.4);
+
+    let y = 70;
+    // tipo de siniestro (etiqueta)
+    doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+    const sinTxt = ('SINIESTRO: '+labelTipoSiniestro(m.tipoSiniestro)).toUpperCase();
+    const sinLines = doc.splitTextToSize(sinTxt, CW-12);
+    const sinW = Math.min(CW, Math.max.apply(null, sinLines.map(l=>doc.getTextWidth(l))) + 12);
+    const sinH = 6 + sinLines.length*5;
+    doc.setFillColor(amber[0],amber[1],amber[2]);
+    doc.roundedRect(M, y-6.5, sinW, sinH, sinH/2>4?3:sinH/2, sinH/2>4?3:sinH/2, 'F');
+    doc.setTextColor(255,255,255);
+    doc.text(sinLines, M+6, y);
+    y += sinH + 7;
+
+    // tabla de datos generales
+    y = sectionTitle('Datos de la inspección', y);
+    const rows = [
+      ['Cliente / Asegurado', m.cliente||'—'],
+      ['Dirección', m.direccion||'—'],
+      ['Comuna / Ciudad', m.comuna||'—'],
+      ['Tipo de propiedad', labelTipoPropiedad(m.tipoPropiedad)],
+      ['Antigüedad de la propiedad', m.antiguedad ? (/^\s*\d+([.,]\d+)?\s*$/.test(m.antiguedad) ? String(m.antiguedad).trim()+' años' : m.antiguedad) : '—'],
+      ['M² construidos', m.m2construidos ? (/^\s*\d+([.,]\d+)?\s*$/.test(m.m2construidos) ? String(m.m2construidos).trim()+' m²' : m.m2construidos) : '—'],
+      ['Nombre inspector', m.inspector||'—'],
+    ];
+    const labW = 58;
+    doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
+    doc.line(M, y, PW-M, y);
+    rows.forEach(([label, val])=>{
+      doc.setFont('helvetica','normal'); doc.setFontSize(10);
+      const vl = doc.splitTextToSize(String(val), CW-labW-8);
+      const rh = Math.max(8.6, vl.length*4.9 + 4);
+      doc.setFillColor(soft[0],soft[1],soft[2]); doc.rect(M, y, labW, rh, 'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.2); doc.setTextColor(navy[0],navy[1],navy[2]);
+      doc.text(label.toUpperCase(), M+4, y+rh/2+1.1);
+      doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(ink[0],ink[1],ink[2]);
+      doc.text(vl, M+labW+4, y+(rh-vl.length*4.9)/2+3.6);
+      y += rh;
+      doc.line(M, y, PW-M, y);
+    });
+    y += 9;
+
+    if(m.observaciones){
+      y = sectionTitle('Observaciones generales', y) + 1;
+      doc.setFont('helvetica','normal'); doc.setFontSize(10);
+      const obsLines = doc.splitTextToSize(m.observaciones, CW-10);
+      const obsH = obsLines.length*5 + 8;
+      doc.setFillColor(soft[0],soft[1],soft[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]);
+      doc.roundedRect(M, y, CW, obsH, 2, 2, 'FD');
+      doc.setTextColor(ink[0],ink[1],ink[2]);
+      doc.text(obsLines, M+5, y+6.6);
+      y += obsH + 8;
+    }
+
+    // resumen (tarjetas con acento)
+    let nDanos=0, nFotos=propFotos.length;
+    current.recintos.forEach(r=>r.danos.forEach(d=>{nDanos++; nFotos+=d.fotos.length;}));
+    const stats = [['Recintos inspeccionados', current.recintos.length], ['Daños registrados', nDanos], ['Fotografías', nFotos]];
+    const gap = 5, boxW = (CW - gap*2)/3, boxH = 26;
+    let sy = Math.max(PH - 54, y + 2);
+    if(sy + boxH > PH - 18){ doc.addPage(); sy = TOP; }
+    stats.forEach(([label,val],i)=>{
+      const sx = M + i*(boxW+gap);
+      doc.setFillColor(255,255,255); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.4);
+      doc.roundedRect(sx, sy, boxW, boxH, 2, 2, 'FD');
+      doc.setFillColor(cyan[0],cyan[1],cyan[2]); doc.rect(sx, sy+3, 1.6, boxH-6, 'F');
+      doc.setFont('helvetica','bold'); doc.setFontSize(21); doc.setTextColor(navy[0],navy[1],navy[2]);
+      doc.text(String(val), sx+7, sy+14);
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(muted[0],muted[1],muted[2]);
+      doc.text(label.toUpperCase(), sx+7, sy+20.5);
+    });
+
+    /* ---- Identificación de la propiedad (solo fotos) ---- */
+    if(propFotos.length>0){
+      doc.addPage();
+      let yp = banner('IDENTIFICACIÓN DE LA PROPIEDAD', propFotos.length+' foto(s)', TOP-4);
+      const pbw = (CW-6)/2, pbh = 70;
+      for(let i=0;i<propFotos.length;i+=2){
+        if(yp + pbh > BOTTOM){ doc.addPage(); yp = TOP; }
+        [propFotos[i], propFotos[i+1]].forEach((f, idx)=>{
+          if(!f) return;
+          const bx = M + idx*(pbw+6);
+          doc.setFillColor(photoBg[0],photoBg[1],photoBg[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
+          doc.roundedRect(bx, yp, pbw, pbh, 1.8, 1.8, 'FD');
+          const dataUrl = fotoCache[f.id];
+          if(dataUrl){
+            const fit = fitBox(f.width||4, f.height||3, pbw-6, pbh-6);
+            const ox = bx + (pbw-fit.w)/2, oy = yp + 3 + ((pbh-6)-fit.h)/2;
+            try{ doc.addImage(dataUrl, 'JPEG', ox, oy, fit.w, fit.h); }catch(e){}
+          }
+        });
+        yp += pbh + 7;
+      }
+    }
+
+    /* ---- Recintos ---- */
+    current.recintos.forEach((r)=>{
+      doc.addPage();
+      let y = banner('RECINTO: '+(r.nombre||'—').toUpperCase(), r.danos.length+' daño(s)', TOP-4);
+
+      function ensure(space){
+        if(y + space > BOTTOM){ doc.addPage(); y = TOP; }
+      }
+
+      // medidas del recinto en tarjetas
+      const partesMed = formatMedidasPartes(r);
+      if(partesMed.length){
+        y = sectionTitle('Medidas del recinto', y);
+        const cols = 4, cg = 3, cw = (CW - cg*(cols-1))/cols, ch = 14;
+        partesMed.forEach((pt, i)=>{
+          const k = pt.indexOf(':');
+          const lab = k>0 ? pt.slice(0,k) : '', val = k>0 ? pt.slice(k+1).trim() : pt;
+          const cx = M + (i%cols)*(cw+cg), cy = y + Math.floor(i/cols)*(ch+cg);
+          doc.setFillColor(soft[0],soft[1],soft[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.25);
+          doc.roundedRect(cx, cy, cw, ch, 1.8, 1.8, 'FD');
+          doc.setFont('helvetica','normal'); doc.setFontSize(7.4); doc.setTextColor(muted[0],muted[1],muted[2]);
+          doc.text(recortar(lab, cw-5), cx+3, cy+5);
+          doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(navy[0],navy[1],navy[2]);
+          doc.text(recortar(val, cw-5), cx+3, cy+10.8);
+        });
+        y += Math.ceil(partesMed.length/cols)*(ch+cg) + 9;
+      }
+
+      y = sectionTitle('Daños registrados', y) + 1;
+
+      if(r.danos.length===0){
+        doc.setFont('helvetica','italic'); doc.setFontSize(10); doc.setTextColor(muted[0],muted[1],muted[2]);
+        doc.text('Sin daños registrados en este recinto.', M, y);
+      }
+
+      r.danos.forEach((d, di)=>{
+        ensure(30);
+        // encabezado del daño
+        doc.setFillColor(soft[0],soft[1],soft[2]); doc.roundedRect(M, y, CW, 11, 1.8, 1.8, 'F');
+        doc.setFillColor(amber[0],amber[1],amber[2]); doc.circle(M+6.2, y+5.5, 3.7, 'F');
+        doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(255,255,255);
+        doc.text(String(di+1), M+6.2, y+6.8, {align:'center'});
+        const medidaTxt = (d.cantidad? d.cantidad : '—') + ' ' + (d.unidad||'');
+        doc.setFont('helvetica','bold'); doc.setFontSize(10); const wMed = doc.getTextWidth(medidaTxt);
+        doc.setTextColor(navy[0],navy[1],navy[2]); doc.text(medidaTxt, PW-M-4, y+6.9, {align:'right'});
+        doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
+        const labMed = 'Medida afectada:'; const wLab = doc.getTextWidth(labMed);
+        doc.text(labMed, PW-M-4-wMed-2, y+6.8, {align:'right'});
+        doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(ink[0],ink[1],ink[2]);
+        doc.text(recortar(d.tipo||'—', CW-14-4-wMed-wLab-10), M+13, y+7);
+        y += 11 + 5;
+
+        if(d.descripcion){
+          doc.setFont('helvetica','normal'); doc.setTextColor(ink[0],ink[1],ink[2]); doc.setFontSize(9.8);
+          const lines = doc.splitTextToSize(d.descripcion, CW-4);
+          ensure(lines.length*4.9);
+          doc.text(lines, M+2, y); y += lines.length*4.9 + 4;
+        }
+
+        // fotos en grilla de 2 columnas
+        const boxW = (CW-6)/2, boxH = 64;
+        for(let i=0;i<d.fotos.length;i+=2){
+          ensure(boxH+4);
+          const pair = [d.fotos[i], d.fotos[i+1]];
+          pair.forEach((f, idx)=>{
+            if(!f) return;
+            const bx = M + idx*(boxW+6);
+            doc.setFillColor(photoBg[0],photoBg[1],photoBg[2]); doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
+            doc.roundedRect(bx, y, boxW, boxH, 1.8, 1.8, 'FD');
+            const reserva = f.caption ? 13 : 6;
+            const dataUrl = fotoCache[f.id];
+            if(dataUrl){
+              const fit = fitBox(f.width||4, f.height||3, boxW-6, boxH-reserva);
+              const ox = bx + (boxW-fit.w)/2, oy = y + 3 + ((boxH-reserva)-fit.h)/2;
+              try{ doc.addImage(dataUrl, 'JPEG', ox, oy, fit.w, fit.h); }catch(e){}
+            }
+            if(f.caption){
+              doc.setFontSize(7.8); doc.setTextColor(muted[0],muted[1],muted[2]); doc.setFont('helvetica','italic');
+              const cap = doc.splitTextToSize(f.caption, boxW-6);
+              doc.text(cap[0]||'', bx+boxW/2, y+boxH-3.6, {align:'center'});
+            }
+          });
+          y += boxH + 6;
+        }
+        y += 5;
+      });
+    });
+
+    /* ---- encabezado y pie de página corporativos ---- */
+    const total = doc.internal.getNumberOfPages();
+    const pieIzq = 'Asesorías RJB  ·  Informe de inspección' + (m.cliente ? '  ·  '+m.cliente : '');
+    for(let p=1;p<=total;p++){
+      doc.setPage(p);
+      if(p>1){
+        try{ doc.addImage(PDF_ICON_DATA_URI, 'PNG', M, 7.5, 10.5, 10.5); }catch(e){}
+        doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.setTextColor(dark[0],dark[1],dark[2]);
+        doc.text('Asesorías RJB', M+13.5, 12.6);
+        doc.setFontSize(8.5); doc.setTextColor(teal[0],teal[1],teal[2]);
+        doc.text('Informe de inspección', M+13.5, 17.2);
+        doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
+        doc.text(m.poliza ? 'N° de siniestro '+m.poliza : 'Set fotográfico', PW-M, 14.8, {align:'right'});
+        gradBar(0, 21, PW, 1.3);
+      }
+      doc.setDrawColor(softBorder[0],softBorder[1],softBorder[2]); doc.setLineWidth(0.3);
+      doc.line(M, PH-14, PW-M, PH-14);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(muted[0],muted[1],muted[2]);
+      const pagTxt = 'Página '+p+' de '+total;
+      doc.text(recortar(pieIzq, CW - doc.getTextWidth(pagTxt) - 8), M, PH-9);
+      doc.text(pagTxt, PW-M, PH-9, {align:'right'});
+    }
+
+    const limpiar = (v, vacio)=> String(v||'').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim() || vacio;
+    const filename = 'Informe de inspección - '+limpiar(m.poliza,'Sin N° siniestro')+' - '+limpiar(m.cliente,'Sin nombre de asegurado')+'.pdf';
+    return { doc, filename };
+  }
+}
+
+async function generarPDF(){
+  await persistCurrent();
+  showLoading(true, 'Generando informe PDF…');
+  try{
+    const { doc, filename } = await buildPDFDoc();
+    doc.save(filename);
+    showLoading(false);
+    toast('Informe PDF generado ✓');
+  }catch(err){
+    showLoading(false);
+    toast('No se pudo cargar el motor de PDF. Revisa tu conexión a internet e inténtalo de nuevo.');
+    console.error(err);
+  }
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render(){
+  if(view==='list') renderList();
+  else renderEditor();
+  bindGlobalEvents();
+}
+
+/* ---------- orden de la lista de informes (solo afecta cómo se ve la lista) ---------- */
+const SORT_OPTIONS = [
+  {v:'fecha-desc', l:'Fecha: recientes primero'},
+  {v:'fecha-asc',  l:'Fecha: antiguos primero'},
+  {v:'mod-desc',   l:'Última modificación'},
+  {v:'cliente',    l:'Cliente A–Z'},
+  {v:'comuna',     l:'Comuna A–Z'},
+  {v:'tipo',       l:'Tipo de siniestro'},
+  {v:'pendiente',  l:'Sin finalizar primero'},
+];
+let listSort = 'fecha-desc';
+try{ const g = localStorage.getItem('rjb_orden_lista'); if(g && SORT_OPTIONS.some(o=>o.v===g)) listSort = g; }catch(e){}
+function sortItems(arr){
+  const porMod = (a,b)=> (b.updatedAt||0)-(a.updatedAt||0);
+  const txt = (k)=> (a,b)=>{
+    const x=(a[k]||'').trim(), y=(b[k]||'').trim();
+    if(!x && y) return 1; if(x && !y) return -1;
+    return x.localeCompare(y,'es',{sensitivity:'base'}) || porMod(a,b);
+  };
+  const fecha = (dir)=> (a,b)=>{
+    const x=a.fecha||'', y=b.fecha||'';
+    if(!x && y) return 1; if(x && !y) return -1;          // sin fecha siempre al final
+    return (x===y ? 0 : (x<y ? dir : -dir)) || porMod(a,b);
+  };
+  const tipoL = (e)=> ((TIPOS_SINIESTRO.find(t=>t.v===e.tipoSiniestro)||{}).l||'');
+  const cmp = {
+    'fecha-desc': fecha(1),
+    'fecha-asc':  fecha(-1),
+    'mod-desc':   porMod,
+    'cliente':    txt('cliente'),
+    'comuna':     txt('comuna'),
+    'tipo':       (a,b)=> tipoL(a).localeCompare(tipoL(b),'es') || fecha(1)(a,b),
+    'pendiente':  (a,b)=> ((a.finalizado?1:0)-(b.finalizado?1:0)) || fecha(1)(a,b),
+  }[listSort] || fecha(1);
+  return arr.slice().sort(cmp);
+}
+
+function renderList(){
+  const items = sortItems(index);
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><img src="${LOGO_DATA_URI}" alt="Asesorías RJB"></div>
+        <div class="brand-text">
+          <span class="name">Asesorías RJB</span>
+          <span class="tag-brand">Inspector de Siniestros</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline" data-action="open-settings">⚙ Configuración (correo y Drive)</button>
+        <button class="btn btn-amber" data-action="new-inspection">+ Nuevo informe</button>
+      </div>
+    </div>
+    <main>
+      <div class="list-wrap">
+        <div class="list-header">
+          <div>
+            <h1>Mis informes</h1>
+            <p>Inspecciones de siniestros por sismo, viento, lluvia, rotura de cañerías, incendio y otros daños en casas, departamentos y áreas comunes de condominios.</p>
+          </div>
+        </div>
+        ${backupBannerHtml(items.length)}
+        ${items.length>1 ? `
+        <div class="sort-row">
+          <label class="sort-box">Orden:
+            <select data-list-sort aria-label="Ordenar informes por">
+              ${SORT_OPTIONS.map(o=>`<option value="${o.v}"${o.v===listSort?' selected':''}>${o.l}</option>`).join('')}
+            </select>
+          </label>
+        </div>` : ''}
+        ${items.length===0 ? `
+          <div class="empty-state">
+            <div class="big">Aún no tienes informes</div>
+            <div>Crea tu primera inspección para registrar recintos, daños y fotografías.</div>
+            <div style="margin-top:16px;"><button class="btn btn-navy" data-action="new-inspection">Crear primer informe</button></div>
+          </div>
+        ` : `
+          <div class="cards">
+            ${items.map(cardHtml).join('')}
+          </div>
+        `}
+        ${recoveryHtml()}
+      </div>
+    </main>
+  `;
+}
+
+function cardHtml(e){
+  const tipo = TIPOS_SINIESTRO.find(t=>t.v===e.tipoSiniestro) || TIPOS_SINIESTRO[TIPOS_SINIESTRO.length-1];
+  const colorVar = {sismo:'#8B4A9C',viento:'#3B7FA6',lluvia:'#2F6FA8',canerias:'#4C8C6B',incendio:'#C1443C',otro:'#6B6357'}[tipo.v]||'#6B6357';
+  return `
+    <div class="card" style="--tag-color:${colorVar}">
+      <div class="tagline"><span class="badge ${tipo.c}">${escapeHtml(tipo.l)}</span>${e.finalizado?'<span class="badge" style="background:var(--green);">Finalizado</span>':''}</div>
+      <h3>${escapeHtml(e.cliente || 'Sin nombre de cliente')}</h3>
+      <div class="addr">${escapeHtml(e.direccion||'Sin dirección')}${e.comuna? ', '+escapeHtml(e.comuna):''}</div>
+      <div class="stats">
+        <span><b>${e.nRecintos||0}</b> recintos</span>
+        <span><b>${e.nDanos||0}</b> daños</span>
+        <span><b>${e.nFotos||0}</b> fotos</span>
+      </div>
+      <div class="row-actions">
+        <button class="btn btn-navy btn-sm" data-action="open" data-id="${e.id}">Abrir</button>
+        <button class="btn btn-ghost btn-sm" data-action="duplicate" data-id="${e.id}">Duplicar</button>
+        <button class="btn btn-danger btn-sm" data-action="delete" data-id="${e.id}">Eliminar</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderEditor(){
+  const m = current.meta;
+  app.innerHTML = `
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark"><img src="${LOGO_DATA_URI}" alt="Asesorías RJB"></div>
+        <div class="brand-text">
+          <span class="name">Asesorías RJB</span>
+          <span class="tag">${escapeHtml(m.cliente || 'Nuevo informe')}</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-outline" data-action="export-word-current">📄 Notas en Word</button>
+        <button class="btn btn-outline" data-action="export-current">💾 Descargar copia de este informe</button>
+        <button class="btn btn-outline" data-action="back-list">← Volver al inicio</button>
+      </div>
+    </div>
+    <main>
+      <div class="editor-wrap">
+
+        <div class="section">
+          <h2 class="section-title"><span class="num">1</span>Datos generales</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label>Tipo de siniestro</label>
+              <select data-meta-field="tipoSiniestro">
+                ${TIPOS_SINIESTRO.map(t=>`<option value="${t.v}" ${m.tipoSiniestro===t.v?'selected':''}>${t.l}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Tipo de propiedad</label>
+              <select data-meta-field="tipoPropiedad">
+                ${TIPOS_PROPIEDAD.map(t=>`<option value="${t.v}" ${m.tipoPropiedad===t.v?'selected':''}>${t.l}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>Cliente / Asegurado</label>
+              <input type="text" data-meta-field="cliente" value="${escapeHtml(m.cliente)}" placeholder="Nombre completo">
+            </div>
+            <div class="field">
+              <label>N° Siniestro</label>
+              <input type="text" data-meta-field="poliza" value="${escapeHtml(m.poliza)}" placeholder="Ej: 2026-00123">
+            </div>
+            <div class="field">
+              <label>Dirección</label>
+              <input type="text" data-meta-field="direccion" value="${escapeHtml(m.direccion)}" placeholder="Calle, número, depto/casa">
+            </div>
+            <div class="field">
+              <label>Comuna / Ciudad</label>
+              <input type="text" data-meta-field="comuna" value="${escapeHtml(m.comuna)}" placeholder="Ej: Providencia">
+            </div>
+            <div class="field">
+              <label>Antigüedad de la propiedad</label>
+              <input type="text" inputmode="decimal" data-meta-field="antiguedad" value="${escapeHtml(m.antiguedad||'')}" placeholder="Ej: 15 (años)">
+            </div>
+            <div class="field">
+              <label>M² construidos</label>
+              <input type="text" inputmode="decimal" data-meta-field="m2construidos" value="${escapeHtml(m.m2construidos||'')}" placeholder="Ej: 85">
+            </div>
+            <div class="field">
+              <label>Nombre inspector</label>
+              <input type="text" data-meta-field="inspector" value="${escapeHtml(m.inspector)}" placeholder="Nombre del inspector">
+            </div>
+            <div class="field">
+              <label>Fecha de inspección</label>
+              <input type="date" data-meta-field="fecha" value="${escapeHtml(m.fecha)}">
+            </div>
+            <div class="field full">
+              <label>Observaciones generales</label>
+              <textarea data-meta-field="observaciones" placeholder="Contexto general del siniestro, acceso, condiciones al momento de la visita, etc.">${escapeHtml(m.observaciones)}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2 class="section-title"><span class="num">2</span>Identificación de la propiedad</h2>
+          <p class="prop-hint">Solo fotografías: fachada, número de la vivienda, entorno, etc.</p>
+          <div class="photo-grid">
+            ${(current.propiedadFotos||[]).map(f=>propiedadFotoHtml(f)).join('')}
+            <button type="button" class="photo-add-btn" data-action="open-camera" data-rid="propiedad" data-did="propiedad">
+              <span style="font-size:20px;">📷</span><span>Cámara</span>
+            </button>
+            <input type="file" accept="image/*" capture="environment" data-photo-input data-camera-fallback data-rid="propiedad" data-did="propiedad" style="display:none;">
+            <label class="photo-add-btn">
+              <input type="file" accept="image/*" multiple data-photo-input data-rid="propiedad" data-did="propiedad">
+              <span style="font-size:20px;">＋</span><span>Galería</span>
+            </label>
+          </div>
+          <div class="empty-hint" style="margin-top:8px;">${(current.propiedadFotos||[]).length} foto(s) — sin límite</div>
+        </div>
+
+        <div class="section">
+          <h2 class="section-title"><span class="num">3</span>Recintos / sectores afectados</h2>
+          <div class="recinto-add">
+            <input type="text" id="newRecintoInput" placeholder="Nombre del recinto (ej: Dormitorio 2, Fachada, Sala de máquinas...)">
+            <button class="btn btn-navy btn-sm" data-action="add-recinto-input">+ Agregar recinto</button>
+          </div>
+
+          ${current.recintos.length===0 ? `<div class="empty-hint">Aún no agregas recintos. Escribe el nombre del recinto y presiona "+ Agregar recinto".</div>` : ''}
+
+          ${current.recintos.map((r,i)=>`
+            <button type="button" class="insert-recinto" data-action="insert-recinto" data-idx="${i}">＋ Insertar recinto aquí</button>
+            ${recintoHtml(r, i, current.recintos.length)}
+          `).join('')}
+
+          ${current.recintos.length>0 ? `
+          <div class="recinto-add" style="margin-top:6px;margin-bottom:0;">
+            <input type="text" id="newRecintoInputBottom" placeholder="Nombre del recinto (ej: Dormitorio 2, Fachada, Sala de máquinas...)">
+            <button class="btn btn-navy btn-sm" data-action="add-recinto-input-bottom">+ Agregar recinto</button>
+          </div>
+          ` : ''}
+
+          <div style="display:flex;justify-content:center;margin-top:22px;">
+            <button class="btn btn-ghost btn-sm" data-action="scroll-top">▲ Volver arriba</button>
+          </div>
+        </div>
+
+      </div>
+    </main>
+    <div class="action-bar">
+      <div class="ab-left">
+        <span class="save-indicator" id="saveInd"><span class="dot"></span> Guardado</span>
+        ${driveOn() ? `<span class="ab-backup"><button class="btn btn-navy btn-sm" data-action="drive-backup-current">☁ Respaldar este informe ahora</button><span class="save-indicator" id="driveInd"></span></span>` : ''}
+      </div>
+      <div class="ab-right">
+        <button class="btn btn-ghost btn-sm" data-action="gen-pdf">Descargar PDF</button>
+        <button class="btn btn-amber" data-action="finalize">✓ Finalizar y enviar inspección</button>
+      </div>
+    </div>
+  `;
+  updateSaveIndicator();
+  updateDriveIndicator();
+}
+
+function recintoHtml(r, i, total){
+  return `
+    <div class="recinto">
+      <div class="recinto-head">
+        <button class="btn btn-outline btn-sm" style="padding:4px 8px;" data-action="toggle-recinto" data-rid="${r.id}">${r.collapsed?'▸':'▾'}</button>
+        <input class="recinto-name" type="text" data-recinto-field="nombre" data-recinto-id="${r.id}" value="${escapeHtml(r.nombre)}">
+        <span class="recinto-count">${r.danos.length} daño(s)</span>
+        <button class="btn btn-outline btn-sm btn-move" data-action="move-recinto-up" data-rid="${r.id}" aria-label="Subir recinto" ${i===0?'disabled':''}>▲</button>
+        <button class="btn btn-outline btn-sm btn-move" data-action="move-recinto-down" data-rid="${r.id}" aria-label="Bajar recinto" ${i===total-1?'disabled':''}>▼</button>
+        <button class="btn btn-outline btn-sm btn-del-recinto" data-action="remove-recinto" data-rid="${r.id}">Eliminar recinto</button>
+      </div>
+      <div class="recinto-body ${r.collapsed?'collapsed':''}">
+        <div class="medidas-row">
+          <div class="field">
+            <label>Largo (m)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" data-recinto-field="largo" data-recinto-id="${r.id}" value="${escapeHtml(numDisp(r.largo))}">
+          </div>
+          <div class="field">
+            <label>Ancho (m)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" data-recinto-field="ancho" data-recinto-id="${r.id}" value="${escapeHtml(numDisp(r.ancho))}">
+          </div>
+          <div class="field">
+            <label>Alto (m)</label>
+            <input type="text" inputmode="decimal" autocomplete="off" data-recinto-field="alto" data-recinto-id="${r.id}" value="${escapeHtml(numDisp(r.alto))}">
+          </div>
+          <div class="field area">
+            <label>Perímetro</label>
+            <div class="area-value" id="perimetro-${r.id}">${computePerimetro(r)!==null ? computePerimetro(r).toFixed(2)+' m' : '—'}</div>
+          </div>
+          <div class="field area">
+            <label>Área piso/cielo</label>
+            <div class="area-value" id="area-piso-${r.id}">${computeAreaPiso(r)!==null ? computeAreaPiso(r).toFixed(2)+' m²' : '—'}</div>
+          </div>
+          <div class="field area">
+            <label>Área muros</label>
+            <div class="area-value" id="area-muros-${r.id}">${computeAreaMuros(r)!==null ? computeAreaMuros(r).toFixed(2)+' m²' : '—'}</div>
+          </div>
+          <div class="field area">
+            <label>Área muro (ancho×alto)</label>
+            <div class="area-value" id="area-muro-simple-${r.id}">${computeAreaMuroSimple(r)!==null ? computeAreaMuroSimple(r).toFixed(2)+' m²' : '—'}</div>
+          </div>
+        </div>
+        ${r.danos.map(d=>danoHtml(r,d)).join('')}
+        <button class="btn btn-ghost btn-sm" data-action="add-dano" data-rid="${r.id}">+ Agregar daño en este recinto</button>
+      </div>
+    </div>
+  `;
+}
+
+function danoHtml(r, d){
+  return `
+    <div class="dano">
+      <div class="dano-top">
+        <div class="field">
+          <label>Tipo de daño</label>
+          <select data-dano-field="tipo" data-recinto-id="${r.id}" data-dano-id="${d.id}">
+            ${TIPOS_DANO.map(t=>`<option ${d.tipo===t?'selected':''}>${t}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field qty">
+          <label>Cantidad</label>
+          <input type="text" inputmode="decimal" autocomplete="off" data-dano-field="cantidad" data-recinto-id="${r.id}" data-dano-id="${d.id}" value="${escapeHtml(numDisp(d.cantidad))}">
+        </div>
+        <div class="field unit">
+          <label>Unidad</label>
+          <select data-dano-field="unidad" data-recinto-id="${r.id}" data-dano-id="${d.id}">
+            ${UNIDADES.map(u=>`<option ${d.unidad===u?'selected':''}>${u}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Descripción del daño</label>
+        <textarea data-dano-field="descripcion" data-recinto-id="${r.id}" data-dano-id="${d.id}" placeholder="Describe el daño observado, causa probable, extensión, etc.">${escapeHtml(d.descripcion)}</textarea>
+      </div>
+      <div class="photo-grid">
+        ${d.fotos.map(f=>photoHtml(r,d,f)).join('')}
+        <button type="button" class="photo-add-btn" data-action="open-camera" data-rid="${r.id}" data-did="${d.id}">
+          <span style="font-size:20px;">📷</span><span>Cámara</span>
+        </button>
+        <input type="file" accept="image/*" capture="environment" data-photo-input data-camera-fallback data-rid="${r.id}" data-did="${d.id}" style="display:none;">
+        <label class="photo-add-btn">
+          <input type="file" accept="image/*" multiple data-photo-input data-rid="${r.id}" data-did="${d.id}">
+          <span style="font-size:20px;">＋</span><span>Galería</span>
+        </label>
+      </div>
+      <div class="dano-foot">
+        <span class="empty-hint">${d.fotos.length} foto(s) — sin límite</span>
+        <button class="btn btn-danger btn-sm" data-action="remove-dano" data-rid="${r.id}" data-did="${d.id}">Eliminar daño</button>
+      </div>
+    </div>
+  `;
+}
+
+function propiedadFotoHtml(f){
+  const src = fotoCache[f.id];
+  return `
+    <div class="photo-item">
+      <button class="rm" data-action="remove-photo" data-rid="propiedad" data-did="propiedad" data-fid="${f.id}">✕</button>
+      ${src ? `<img src="${src}" loading="lazy">` : `<div class="ph-loading">cargando…</div>`}
+    </div>
+  `;
+}
+
+function photoHtml(r,d,f){
+  const src = fotoCache[f.id];
+  return `
+    <div class="photo-item">
+      <button class="rm" data-action="remove-photo" data-rid="${r.id}" data-did="${d.id}" data-fid="${f.id}">✕</button>
+      ${src ? `<img src="${src}" loading="lazy">` : `<div class="ph-loading">cargando…</div>`}
+      <input class="caption" type="text" placeholder="Descripción de la foto" data-foto-caption="${f.id}" data-recinto-id="${r.id}" data-dano-id="${d.id}" value="${escapeHtml(f.caption)}">
+    </div>
+  `;
+}
+
+/* ---------- eventos globales ---------- */
+let boundOnce = false;
+function bindGlobalEvents(){
+  if(boundOnce) return;
+  boundOnce = true;
+
+  app.addEventListener('input', e=>{
+    if(e.target.matches(NUM_FIELDS_SEL)){
+      const clean = sanitizeNum(e.target.value);
+      if(clean !== e.target.value) e.target.value = clean;
+    }
+    if(e.target.matches('[data-meta-field],[data-recinto-field],[data-dano-field],[data-foto-caption]')) handleFieldEvent(e);
+    if(e.target.matches('[data-recinto-field="largo"],[data-recinto-field="ancho"],[data-recinto-field="alto"]')) updateAreaDisplay(e.target.dataset.recintoId);
+  });
+  app.addEventListener('change', e=>{
+    if(e.target.matches('[data-list-sort]')){
+      listSort = e.target.value;
+      try{ localStorage.setItem('rjb_orden_lista', listSort); }catch(err){}
+      render();
+      return;
+    }
+    if(e.target.matches('[data-meta-field],[data-recinto-field],[data-dano-field]')){
+      handleFieldEvent(e);
+      if(e.target.dataset.metaField==='tipoPropiedad') render();
+    }
+  });
+
+  app.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-action]');
+    if(!btn) return;
+    const action = btn.dataset.action;
+    switch(action){
+      case 'new-inspection': createInspection(); break;
+      case 'open': openInspection(btn.dataset.id); break;
+      case 'duplicate': duplicateInspection(btn.dataset.id); break;
+      case 'delete': deleteInspection(btn.dataset.id); break;
+      case 'back-list': persistCurrent().then(openList); break;
+      case 'back-list-from-modal': closeFinalizeModal(); persistCurrent().then(openList); break;
+      case 'delete-current': deleteInspection(current.id).then(openList); break;
+      case 'gen-pdf': generarPDF(); break;
+      case 'finalize': finalizeInspection(); break;
+      case 'open-settings': openSettings(); break;
+      case 'backup-export': exportBackup(); break;
+      case 'export-one': exportOne(btn.dataset.id); break;
+      case 'export-word': exportWord(btn.dataset.id); break;
+      case 'word-dir-pick': pickWordDir(); break;
+      case 'word-dir-clear': clearWordDir(); break;
+      case 'export-word-current': if(current) exportWord(current.id); break;
+      case 'export-current': if(current) exportOne(current.id); break;
+      case 'backup-import': importBackupPrompt(); break;
+      case 'drive-backup': driveBackupAll(); break;
+      case 'drive-backup-current': driveBackupCurrent(); break;
+      case 'drive-restore': driveRestoreOpen(); break;
+      case 'restore-close': closeRestoreModal(); break;
+      case 'restore-sel-new': restoreSetChecks(r=>r.estado!=='alDia'); break;
+      case 'restore-sel-all': restoreSetChecks(()=>true); break;
+      case 'restore-sel-none': restoreSetChecks(()=>false); break;
+      case 'restore-go': restoreGo(); break;
+      case 'restore-all': restoreAll(); break;
+      case 'close-settings': closeSettings(); break;
+      case 'save-settings': saveSettingsForm(); break;
+      case 'close-finalize-modal': closeFinalizeModal(); break;
+      case 'add-recinto-input': {
+        const input = document.getElementById('newRecintoInput');
+        addRecinto(input.value);
+        break;
+      }
+      case 'add-recinto-input-bottom': {
+        const input = document.getElementById('newRecintoInputBottom');
+        addRecinto(input.value);
+        break;
+      }
+      case 'toggle-recinto': toggleRecinto(btn.dataset.rid); break;
+      case 'remove-recinto': removeRecinto(btn.dataset.rid); break;
+      case 'insert-recinto': insertRecinto(btn.dataset.idx); break;
+      case 'move-recinto-up': moveRecinto(btn.dataset.rid, -1); break;
+      case 'move-recinto-down': moveRecinto(btn.dataset.rid, 1); break;
+      case 'scroll-top': window.scrollTo({top:0, behavior:'smooth'}); break;
+      case 'add-dano': addDano(btn.dataset.rid); break;
+      case 'remove-dano': removeDano(btn.dataset.rid, btn.dataset.did); break;
+      case 'remove-photo': removeFoto(btn.dataset.rid, btn.dataset.did, btn.dataset.fid); break;
+      case 'open-camera': openCamera(btn.dataset.rid, btn.dataset.did); break;
+    }
+  });
+
+  app.addEventListener('keydown', e=>{
+    if(e.key==='Enter' && (e.target.id==='newRecintoInput' || e.target.id==='newRecintoInputBottom')){
+      e.preventDefault(); addRecinto(e.target.value);
+    }
+  });
+
+  app.addEventListener('change', e=>{
+    if(e.target.matches('[data-photo-input]')){
+      const files = Array.from(e.target.files||[]);
+      const rid = e.target.dataset.rid, did = e.target.dataset.did;
+      e.target.value = '';
+      if(files.length>0) handleFiles(rid, did, files);
+    }
+  });
+
+  // controles de la cámara embebida: el overlay vive en document.body (fuera
+  // de #app), así que necesita su propio listener en vez de depender del
+  // delegado en #app.
+  document.addEventListener('click', e=>{
+    const btn = e.target.closest('[data-cam-action]');
+    if(!btn) return;
+    switch(btn.dataset.camAction){
+      case 'shoot': shootCameraPhoto(); break;
+      case 'flip': flipCameraFacing(); break;
+      case 'close': closeCameraOverlay(); break;
+      case 'done': closeCameraOverlay(); break;
+    }
+  });
+}
+
+/* ---------- evitar pérdida de datos al cerrar la app o cambiar de pestaña ---------- */
+window.addEventListener('beforeunload', ()=>{
+  if(dirty && current){
+    clearTimeout(saveTimer);
+    persistCurrent();
+  }
+});
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='hidden' && dirty && current){
+    clearTimeout(saveTimer);
+    persistCurrent();
+  }
+});
+
+/* ---------- botón "atrás" del teléfono/navegador ----------
+   Al entrar a una inspección se agrega una entrada al historial. Así, si el
+   usuario presiona el botón físico de "atrás" estando dentro de la
+   inspección, en vez de cerrar la pestaña/app, se dispara "popstate": se
+   guarda lo pendiente y se vuelve a la pantalla de "Mis informes". */
+window.addEventListener('popstate', ()=>{
+  if(view==='editor'){
+    clearTimeout(saveTimer);
+    persistCurrent().then(openList);
+  }
+});
+
+/* ---------- PWA: registro del service worker (instalable + offline) ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{
+      // Si falla (ej. abierta como archivo local sin servidor), la app sigue
+      // funcionando igual gracias a IndexedDB; solo no quedará "instalable".
+    });
+  });
+}
+
+
+/* ============================================================
+   RESPALDO / RESTAURACIÓN + ALMACENAMIENTO PERSISTENTE
+   ============================================================ */
+/* Pide al navegador que NO borre los datos de esta app automáticamente
+   cuando falte espacio. No protege contra "Borrar datos de navegación"
+   hecho a mano: para eso está el respaldo en archivo. */
+async function requestPersistence(){
+  try{
+    if(navigator.storage && navigator.storage.persist){
+      persistGranted = (await navigator.storage.persisted()) || (await navigator.storage.persist());
+    }
+  }catch(e){ persistGranted = null; }
+}
+
+function driveOn(){ return !!(settingsCache && settingsCache.backupUrl); }
+function friendlyErr(err){
+  if(err instanceof SyntaxError) return 'el script de Drive no respondió bien (revisa que esté publicado con acceso "Cualquier persona")';
+  if(err instanceof TypeError) return 'no se pudo conectar con Drive (revisa tu internet, que la URL sea la correcta y que el script esté publicado con acceso "Cualquier persona")';
+  return (err && err.message) ? err.message : String(err);
+}
+
+function backupBannerHtml(n){
+  const box = (ok, html)=>`<div style="background:${ok?'#EAF6EF':'#FFF4E0'};border:1.5px solid ${ok?'#7CC5A0':'#F0C987'};border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">${html}</div>`;
+  const btn = '<button class="btn btn-green" data-action="drive-backup">☁ Respaldar en Drive</button>';
+  if(driveOn()){
+    const conf = Object.keys(driveConflicts);
+    if(conf.length) return box(false, `<span style="flex:1;min-width:220px;">⚠ <b>${conf.length} informe(s) NO se respaldaron</b> porque en Drive hay una versión distinta (cambiada en otro equipo): <b>${escapeHtml(conf.map(k=>driveConflicts[k]).join(', '))}</b>. Ábrelos y pulsa "Respaldar este informe ahora" para decidir.</span>${btn}`);
+    if(driveError) return box(false, `<span style="flex:1;min-width:220px;">⚠ Falló el respaldo en Drive: ${escapeHtml(driveError)}. Se reintentará solo, o pulsa el botón.</span>${btn}`);
+    const pend = new Set([...drivePending, ...driveUnsynced]).size;
+    const ult = lastDriveAt ? 'Último respaldo: ' + new Date(lastDriveAt).toLocaleString('es-CL') : 'Aún no has respaldado en Drive';
+    if(pend) return box(false, `<span style="flex:1;min-width:220px;">☁ <b>${pend} informe(s) con cambios sin respaldar.</b> ${escapeHtml(ult)}</span>${btn}`);
+    return box(true, `<span style="flex:1;min-width:220px;">☁ <b>Respaldo en Drive al día.</b> ${escapeHtml(ult)}${driveUnconfirmed ? ' (Drive no confirmó la recepción: revisa tu carpeta)' : ''}</span>${btn}`);
+  }
+  if(n===0) return '';
+  return box(false, `<span>Tus informes están solo en este navegador. Configura el respaldo en Google Drive para que se guarden solos.</span><button class="btn btn-navy btn-sm" data-action="open-settings">⚙ Configurar</button>`);
+}
+
+/* Zona de recuperación: separada, de color rojo y al final de la lista, para no confundirla con respaldar */
+function recoveryHtml(){
+  return `<div style="margin-top:34px;border:2px dashed #E3A29D;background:#FFF5F4;border-radius:10px;padding:14px 16px;">
+    <div style="font-weight:700;color:#8C1D18;margin-bottom:4px;">⚠ Recuperación — usar SOLO si faltan informes en este equipo</div>
+    <p style="margin:0 0 12px;font-size:12.5px;color:var(--muted);">Esto <b>trae</b> informes desde afuera hacia este equipo. No sirve para respaldar (para eso está el botón verde de arriba). Antes de hacer algo te pediré confirmación, y nunca se borra nada de Drive.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${driveOn() ? '<button class="btn btn-restore" data-action="drive-restore">⬇ TRAER informes desde Drive</button>' : ''}
+      <button class="btn btn-restore-outline" data-action="backup-import">⬆ Cargar copia desde archivo (.json)</button>
+    </div>
+  </div>`;
+}
+
+/* ---- construir el respaldo de un informe ---- */
+async function buildBackupItem(id, withFotos){
+  const raw = await storageGet('insp_'+id, false);
+  if(!raw) return null;
+  const insp = JSON.parse(raw);
+  const ids = (insp.propiedadFotos||[]).map(f=>f.id);
+  (insp.recintos||[]).forEach(r=>(r.danos||[]).forEach(d=>(d.fotos||[]).forEach(f=>ids.push(f.id))));
+  const fotoIds = [...new Set(ids)];
+  const e = index.find(x=>x.id===id);
+  const item = { updatedAt: (e && e.updatedAt) || Date.now(), insp, fotoIds };
+  if(withFotos){
+    item.fotos = {};
+    for(const fid of fotoIds){ const v = await storageGet('foto_'+fid, false); if(v) item.fotos[fid] = v; }
+  }
+  return item;
+}
+function hashStr(str){ let h = 5381; for(let i=0;i<str.length;i++){ h = ((h<<5)+h + str.charCodeAt(i)) | 0; } return String(h); }
+async function saveDriveSync(){ await storageSet('driveSync', JSON.stringify(driveSync), false); }
+function idFromName(name){ const m = /^informe_(.*)\.json$/.exec(name||''); return m ? m[1] : null; }
+async function pool(items, n, fn){
+  let i = 0;
+  const workers = Array.from({length: Math.min(n, items.length)}, async ()=>{ while(i < items.length){ const k = i++; await fn(items[k], k); } });
+  await Promise.all(workers);
+}
+/* qué informes tienen cambios que Drive aún no tiene (se calcula con los datos, no con la memoria) */
+async function refreshUnsynced(){
+  driveUnsynced.clear();
+  if(!driveOn()) return;
+  for(const e of index){
+    const item = await buildBackupItem(e.id, false);
+    if(!item) continue;
+    const h = hashStr(JSON.stringify(item.insp));
+    if(driveSync.h[e.id] !== h || item.fotoIds.some(k=>!driveSync.f[k])) driveUnsynced.add(e.id);
+  }
+}
+
+/* ---- Google Drive (vía Apps Script) ---- */
+async function driveList(url){
+  const base = url + (url.indexOf('?')>=0 ? '&' : '?');
+  const j = await (await fetch(base + 'action=list')).json();
+  if(!j.ok) throw new Error(j.error || 'error en el script de Drive');
+  const map = {};
+  (j.files||[]).forEach(f=>{ if(f.iid) map[f.iid] = f.updated; });
+  return {base, files: j.files||[], map};
+}
+async function driveSend(url, payload){
+  const body = JSON.stringify(payload);
+  const headers = {'Content-Type':'text/plain;charset=utf-8'};
+  try{
+    const r = await fetch(url, {method:'POST', headers, body});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || 'error en el script de Drive');
+    return {status:'ok', data:j};
+  }catch(err){
+    if(err instanceof TypeError){
+      // el navegador no pudo leer la respuesta: se reenvía sin leerla (sobrescribe, es seguro repetir)
+      await fetch(url, {method:'POST', mode:'no-cors', headers, body});
+      return {status:'unconfirmed', data:null};
+    }
+    throw err;
+  }
+}
+/* Sube SOLO lo que cambió: fotos nuevas (una vez por foto) y el informe si su texto cambió.
+   Antes de pisar un informe en Drive revisa que Drive no tenga cambios hechos desde otro equipo. */
+async function syncInforme(url, id, opts){
+  opts = opts || {};
+  const item = await buildBackupItem(id, false);
+  if(!item) return {skip:true};
+  const meta = item.insp.meta || {};
+  const nombre = meta.cliente || 'Sin nombre de cliente';
+  const carpeta = [meta.cliente || 'Sin nombre', meta.direccion].filter(Boolean).join(' - ');
+  const res = {fotos:0, informe:false, unconfirmed:false, conflict:false, nombre, informeUnconfirmed:false};
+  const h = hashStr(JSON.stringify(item.insp));
+  const needSend = !!opts.force || driveSync.h[id] !== h;
+  const pendF = item.fotoIds.filter(k=>!driveSync.f[k]);
+  if(!needSend && !pendF.length) return res;
+
+  if(needSend && opts.remote && opts.remote[id] !== undefined && driveSync.u[id] !== opts.remote[id]){
+    const ok = opts.interactive && window.confirm(
+      'ATENCIÓN: el informe "' + nombre + '" en Drive tiene una versión que este equipo no ha visto (cambiada desde otro equipo, o es una copia tuya anterior).\n\n' +
+      'Si continúas, la versión de Drive será REEMPLAZADA por la de este equipo.\n\n' +
+      'Aceptar = reemplazar la de Drive con la de este equipo.\nCancelar = no tocar nada (recomendado si no estás seguro; luego usa "TRAER informes desde Drive").');
+    if(!ok){ res.conflict = true; return res; }
+  }
+
+  const batches = []; let cur = {}, size = 0;
+  for(const fid of pendF){
+    const v = await storageGet('foto_'+fid, false);
+    if(!v){ driveSync.f[fid] = 1; continue; }       // foto que no existe en este equipo: nada que subir
+    cur[fid] = v; size += v.length;
+    if(size > 1200000){ batches.push(cur); cur = {}; size = 0; }
+  }
+  if(Object.keys(cur).length) batches.push(cur);
+  const total = batches.reduce((a,b)=>a+Object.keys(b).length, 0);
+  let done = 0;
+  try{
+    await pool(batches, 3, async (b)=>{
+      const ids = Object.keys(b);
+      const r = await driveSend(url, {action:'fotos', id, nombre:carpeta, fotos:b});
+      if(r.status==='ok') ids.forEach(k=>{ driveSync.f[k] = 1; }); else res.unconfirmed = true;
+      done += ids.length; res.fotos += ids.length;
+      if(opts.onProgress) opts.onProgress(done, total);
+    });
+  } finally { await saveDriveSync(); }
+
+  if(needSend){
+    const content = JSON.stringify({app:'ComunidadSegura', version:2, exportedAt:Date.now(), inspecciones:[{updatedAt:item.updatedAt, insp:item.insp, fotoIds:item.fotoIds}]});
+    const r = await driveSend(url, {action:'backup', id, nombre:carpeta, content});
+    res.informe = true; res.hash = h;
+    if(r.status==='ok'){
+      driveSync.h[id] = h;
+      if(r.data && r.data.updated) driveSync.u[id] = r.data.updated;
+    } else { res.unconfirmed = true; res.informeUnconfirmed = true; }
+    await saveDriveSync();
+  }
+  return res;
+}
+/* si Drive no confirmó un envío, se comprueba leyendo la lista (lectura sí es confiable) */
+async function verifyUnconfirmed(url, pendientes, before){
+  if(!pendientes.length) return;
+  try{
+    const {map} = await driveList(url);
+    pendientes.forEach(x=>{ if(map[x.id] !== undefined && map[x.id] !== before[x.id]){ driveSync.h[x.id] = x.hash; driveSync.u[x.id] = map[x.id]; x.confirmado = true; } });
+    await saveDriveSync();
+  }catch(e){}
+}
+
+function scheduleDriveBackup(id){
+  if(!driveOn()) return;
+  drivePending.add(id);
+  clearTimeout(driveTimer);
+  driveTimer = setTimeout(flushDriveBackups, 15000);
+  updateDriveIndicator();
+}
+async function flushDriveBackups(){
+  clearTimeout(driveTimer); driveTimer = null;
+  if(driveBusy || driveOp || !drivePending.size) return;
+  const s = await loadSettings();
+  if(!s.backupUrl) return;
+  driveBusy = true;
+  try{
+    const before = (await driveList(s.backupUrl)).map;
+    const dudosos = []; let subio = false;
+    for(const id of [...drivePending]){
+      drivePending.delete(id);
+      let r;
+      try{ r = await syncInforme(s.backupUrl, id, {remote:before, interactive:false}); }
+      catch(e){ drivePending.add(id); throw e; }
+      if(r.conflict){ driveConflicts[id] = r.nombre; continue; }
+      delete driveConflicts[id];
+      if(r.informe || r.fotos) subio = true;
+      if(r.informeUnconfirmed) dudosos.push({id, hash:r.hash});
+    }
+    await verifyUnconfirmed(s.backupUrl, dudosos, before);
+    driveUnconfirmed = dudosos.some(x=>!x.confirmado);
+    driveError = '';
+    if(subio){ lastDriveAt = Date.now(); await storageSet('lastDriveAt', String(lastDriveAt), false); }
+  }catch(err){
+    driveError = friendlyErr(err);
+    driveTimer = setTimeout(flushDriveBackups, 60000);
+  }
+  driveBusy = false;
+  await refreshUnsynced();
+  rearmPending();
+  if(view==='list') render(); else updateDriveIndicator();
+}
+function rearmPending(){
+  if(driveOn() && drivePending.size && !driveTimer){ driveTimer = setTimeout(flushDriveBackups, 15000); }
+}
+function driveBusyMsg(){
+  if(driveBusy || driveOp){ toast('Ya hay un respaldo en curso. Espera a que termine.'); return true; }
+  return false;
+}
+async function driveBackupAll(){
+  if(driveBusyMsg()) return;
+  const s = await loadSettings();
+  if(!s.backupUrl){ toast('Primero pega la URL de Drive en ⚙ Configuración'); return; }
+  driveOp = true;
+  showLoading(true, 'Revisando Drive…');
+  let msg = '';
+  try{
+    if(current && dirty) await persistCurrent();
+    await loadIndex();
+    const before = (await driveList(s.backupUrl)).map;
+    let nInf = 0, nFotos = 0, conflictos = 0, i = 0;
+    const dudosos = [];
+    for(const e of index){
+      i++; showLoading(true, 'Informe ' + i + '/' + index.length + '…');
+      const r = await syncInforme(s.backupUrl, e.id, {remote:before, interactive:true,
+        onProgress:(d,t)=>showLoading(true, 'Informe ' + i + '/' + index.length + ' — subiendo fotos ' + d + '/' + t + '…')});
+      if(r.skip) continue;
+      if(r.conflict){ conflictos++; driveConflicts[e.id] = r.nombre; continue; }
+      delete driveConflicts[e.id]; drivePending.delete(e.id);
+      if(r.informe) nInf++;
+      nFotos += r.fotos;
+      if(r.informeUnconfirmed) dudosos.push({id:e.id, hash:r.hash});
+    }
+    await verifyUnconfirmed(s.backupUrl, dudosos, before);
+    driveUnconfirmed = dudosos.some(x=>!x.confirmado);
+    driveError = '';
+    if(nInf || nFotos){ lastDriveAt = Date.now(); await storageSet('lastDriveAt', String(lastDriveAt), false); }
+    msg = (nInf===0 && nFotos===0 && conflictos===0) ? 'Todo ya estaba respaldado en Drive ✓'
+        : 'Respaldado: ' + nInf + ' informe(s) con cambios, ' + nFotos + ' foto(s) nueva(s)' + (conflictos ? ' — ' + conflictos + ' informe(s) NO se tocaron por conflicto' : ' ✓');
+    if(driveUnconfirmed) msg = '⚠ Enviado, pero Drive no confirmó la recepción. Revisa tu carpeta en Drive: el informe sigue marcado como sin respaldar.';
+  }catch(err){
+    driveError = friendlyErr(err);
+    msg = 'No se pudo respaldar en Drive: ' + driveError;
+  }
+  driveOp = false;
+  showLoading(false);
+  await refreshUnsynced();
+  rearmPending();
+  toast(msg);
+  if(view==='list') render();
+}
+/* botón de la barra inferior del informe: respalda SOLO este informe */
+async function driveBackupCurrent(){
+  if(!current) return;
+  if(driveBusyMsg()) return;
+  const s = await loadSettings();
+  if(!s.backupUrl){ toast('Primero pega la URL de Drive en ⚙ Configuración'); return; }
+  driveOp = true;
+  showLoading(true, 'Respaldando este informe…');
+  let msg = '';
+  try{
+    clearTimeout(saveTimer);
+    await persistCurrent();
+    drivePending.delete(current.id);
+    const before = (await driveList(s.backupUrl)).map;
+    const r = await syncInforme(s.backupUrl, current.id, {force:true, remote:before, interactive:true,
+      onProgress:(d,t)=>showLoading(true, 'Subiendo fotos ' + d + '/' + t + '…')});
+    if(r.conflict){
+      driveConflicts[current.id] = r.nombre;
+      msg = 'No se respaldó: dejaste intacta la versión de Drive.';
+    } else {
+      delete driveConflicts[current.id];
+      const dudosos = r.informeUnconfirmed ? [{id:current.id, hash:r.hash}] : [];
+      await verifyUnconfirmed(s.backupUrl, dudosos, before);
+      driveUnconfirmed = dudosos.some(x=>!x.confirmado);
+      driveError = '';
+      lastDriveAt = Date.now();
+      await storageSet('lastDriveAt', String(lastDriveAt), false);
+      msg = driveUnconfirmed ? 'Enviado, pero Drive no confirmó la recepción. Revisa tu carpeta en Drive.'
+          : (r.fotos ? 'Informe respaldado ✓ (' + r.fotos + ' foto(s) nueva(s))' : 'Informe respaldado ✓');
+    }
+  }catch(err){
+    driveError = friendlyErr(err);
+    msg = 'No se pudo respaldar: ' + driveError;
+  }
+  driveOp = false;
+  showLoading(false);
+  await refreshUnsynced();
+  rearmPending();
+  toast(msg);
+  updateDriveIndicator();
+}
+function updateDriveIndicator(){
+  const el = document.getElementById('driveInd');
+  if(!el || !current) return;
+  if(driveConflicts[current.id]){ el.textContent = '⚠ Distinto en Drive'; return; }
+  if(driveError){ el.textContent = '⚠ No se pudo respaldar'; return; }
+  if(dirty || drivePending.has(current.id) || driveUnsynced.has(current.id)){ el.textContent = '☁ Cambios sin respaldar'; return; }
+  el.textContent = lastDriveAt ? '☁ Respaldado ✓ ' + new Date(lastDriveAt).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'}) : '☁ Aún sin respaldar';
+}
+
+/* ---- TRAER desde Drive: lista para elegir qué informes traer, o traer todos ---- */
+let restoreRows = [];
+function closeRestoreModal(){ const el = document.getElementById('restoreOverlay'); if(el) el.remove(); }
+async function driveRestoreOpen(){
+  if(driveBusyMsg()) return;
+  const s = await loadSettings();
+  if(!s.backupUrl){ toast('Primero pega la URL de Drive en ⚙ Configuración'); return; }
+  showLoading(true, 'Leyendo la lista de Drive…');
+  try{
+    const {files} = await driveList(s.backupUrl);
+    await loadIndex();
+    restoreRows = [];
+    for(const f of files){
+      if(!f.iid) continue;
+      const local = index.find(e=>e.id===f.iid);
+      let estado = 'nuevo', sinResp = false;
+      if(local){
+        estado = driveSync.u[f.iid] === f.updated ? 'alDia' : 'cambio';
+        const raw = await storageGet('insp_'+f.iid, false);
+        if(raw){ const lh = hashStr(JSON.stringify(JSON.parse(raw))); sinResp = driveSync.h[f.iid] !== lh; }
+      }
+      restoreRows.push({iid:f.iid, nombre:f.nombre || ('Informe ' + f.iid), updated:f.updated, estado, sinResp});
+    }
+    await restoreCargarFechas(base_url_(s), restoreRows);
+    restoreRows.sort((a,b)=>{
+      const x=a.fecha||'', y=b.fecha||'';
+      if(!x && y) return 1; if(x && !y) return -1;               // sin fecha al final
+      return (x===y ? 0 : (x<y ? 1 : -1)) || ((b.updated||0)-(a.updated||0));   // más reciente primero
+    });
+    showLoading(false);
+    renderRestoreModal();
+  }catch(err){
+    showLoading(false);
+    toast('No se pudo leer Drive: ' + friendlyErr(err));
+  }
+}
+function base_url_(s){ return s.backupUrl + (s.backupUrl.indexOf('?')>=0 ? '&' : '?'); }
+// Fecha de inspección de cada informe de Drive: del equipo si ya está al día, de la memoria si no cambió, o leyéndola de Drive.
+async function restoreCargarFechas(base, rows){
+  let cache = {};
+  try{ cache = JSON.parse(localStorage.getItem('rjb_fechas_drive')||'{}') || {}; }catch(e){}
+  const faltan = [];
+  for(const r of rows){
+    const local = index.find(e=>e.id===r.iid);
+    if(local && r.estado==='alDia' && local.fecha){ r.fecha = local.fecha; continue; }
+    const c = cache[r.iid];
+    if(c && c.u === r.updated && c.f){ r.fecha = c.f; continue; }
+    faltan.push(r);
+  }
+  let hechos = 0;
+  const leer = async (r)=>{
+    try{
+      const data = await (await fetch(base + 'action=get&iid=' + encodeURIComponent(r.iid))).json();
+      const f = data && data.inspecciones && data.inspecciones[0] && data.inspecciones[0].insp && data.inspecciones[0].insp.meta && data.inspecciones[0].insp.meta.fecha;
+      if(f){ r.fecha = f; cache[r.iid] = {u:r.updated, f}; }
+    }catch(e){ /* si falla, ese informe queda sin fecha y se ordena al final */ }
+    hechos++;
+    showLoading(true, 'Leyendo fechas de inspección… ' + hechos + '/' + faltan.length);
+  };
+  const cola = faltan.slice();
+  await Promise.all([0,1,2,3].map(async ()=>{ while(cola.length) await leer(cola.shift()); }));
+  try{ localStorage.setItem('rjb_fechas_drive', JSON.stringify(cache)); }catch(e){}
+}
+function renderRestoreModal(){
+  closeRestoreModal();
+  const tag = (txt, bg, fg)=>`<span style="display:inline-block;background:${bg};color:${fg};border-radius:10px;padding:1px 8px;font-size:11px;font-weight:600;">${txt}</span>`;
+  const badge = r => r.estado==='nuevo' ? tag('Nuevo en este equipo','#E3F4EA','#1F7A4D')
+                   : r.estado==='cambio' ? tag('Cambió en Drive','#FFF1D6','#8A5A00')
+                   : tag('Ya está al día','#EEF1F5','#5A6573');
+  const rows = restoreRows.map(r=>`
+    <label style="display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer;">
+      <input type="checkbox" class="restore-chk" data-iid="${escapeHtml(r.iid)}" ${r.estado!=='alDia' ? 'checked' : ''} style="margin-top:3px;width:18px;height:18px;flex-shrink:0;">
+      <span style="flex:1;min-width:0;">
+        <b style="word-break:break-word;">${escapeHtml(r.nombre)}</b><br>
+        <span style="font-size:12px;color:var(--muted);">${r.fecha ? 'Inspección: ' + escapeHtml(r.fecha.split('-').reverse().join('-')) + ' · ' : ''}Modificado en Drive: ${r.updated ? escapeHtml(new Date(r.updated).toLocaleString('es-CL')) : '—'}</span> ${badge(r)}
+        ${r.sinResp ? '<br><span style="font-size:12px;color:#B3261E;font-weight:600;">⚠ Tienes cambios aquí sin respaldar: te preguntaré antes de reemplazarlos</span>' : ''}
+      </span>
+    </label>`).join('');
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.id = 'restoreOverlay';
+  overlay.innerHTML = `
+    <div class="modal" style="border-top-color:#B3261E;">
+      <h2 class="section-title" style="margin-bottom:6px;color:#8C1D18;">⬇ Traer informes desde Drive</h2>
+      <p style="color:var(--muted);font-size:13px;margin:0 0 10px;">
+        Elige qué informes traer a <b>este equipo</b>. Esto <b>no sube nada</b> y no borra nada de Drive.
+        Las fotos solo se descargan si faltan en este equipo.
+      </p>
+      ${restoreRows.length ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <button class="btn btn-ghost btn-sm" data-action="restore-sel-new">Solo nuevos y cambiados</button>
+          <button class="btn btn-ghost btn-sm" data-action="restore-sel-all">Marcar todos</button>
+          <button class="btn btn-ghost btn-sm" data-action="restore-sel-none">Quitar marcas</button>
+        </div>
+        <div style="max-height:42vh;overflow-y:auto;border-top:1px solid var(--line);">${rows}</div>
+      ` : '<div class="empty-hint" style="padding:16px 2px;">No hay informes respaldados en Drive todavía.</div>'}
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+        ${restoreRows.length ? `<button class="btn btn-restore" data-action="restore-go">⬇ Traer los marcados</button>
+        <button class="btn btn-restore-outline" data-action="restore-all">Traer TODOS (${restoreRows.length})</button>` : ''}
+        <button class="btn btn-ghost" data-action="restore-close">Cancelar</button>
+      </div>
+    </div>`;
+  app.appendChild(overlay);
+}
+function restoreSetChecks(fn){
+  document.querySelectorAll('.restore-chk').forEach(c=>{
+    const r = restoreRows.find(x=>x.iid===c.dataset.iid);
+    c.checked = !!(r && fn(r));
+  });
+}
+function restoreGo(){
+  const iids = [...document.querySelectorAll('.restore-chk:checked')].map(c=>c.dataset.iid);
+  if(!iids.length){ toast('Marca al menos un informe, o pulsa "Traer TODOS".'); return; }
+  closeRestoreModal();
+  driveRestoreRun(iids);
+}
+function restoreAll(){
+  if(!window.confirm('Traer TODOS los informes (' + restoreRows.length + ') desde Drive a este equipo.\n\nNo se sube ni se borra nada. Si algún informe tiene cambios tuyos sin respaldar y además es distinto en Drive, te preguntaré antes de reemplazarlo.\n\n¿Continuar?')) return;
+  const iids = restoreRows.map(r=>r.iid);
+  closeRestoreModal();
+  driveRestoreRun(iids);
+}
+async function driveRestoreRun(iids){
+  const s = await loadSettings();
+  if(!s.backupUrl){ toast('Primero pega la URL de Drive en ⚙ Configuración'); return; }
+  driveOp = true;
+  showLoading(true, 'Trayendo informes…');
+  let msg = '';
+  try{
+    const {base, files} = await driveList(s.backupUrl);
+    await loadIndex();
+    const sel = new Set(iids);
+    const lista = files.filter(f=>sel.has(f.iid));
+    const tot = {traidos:0, iguales:0, conservados:0, fallidos:0};
+    const fetchFotosDe = (iid)=> async (ids)=>{
+      const out = {};
+      for(let k=0; k<ids.length; k+=4){
+        const part = ids.slice(k, k+4);
+        const j = await (await fetch(base + 'action=getfotos&iid=' + encodeURIComponent(iid) + '&ids=' + encodeURIComponent(part.join(',')))).json();
+        if(!j.ok) throw new Error(j.error || 'error al traer las fotos');
+        Object.assign(out, j.fotos||{});
+      }
+      return out;
+    };
+    let i = 0;
+    for(const f of lista){
+      i++;
+      const iid = f.iid;
+      showLoading(true, 'Trayendo informe ' + i + '/' + lista.length + '…');
+      const data = await (await fetch(base + 'action=get&iid=' + encodeURIComponent(iid))).json();
+      const item = data && data.inspecciones && data.inspecciones[0];
+      if(!item || !item.insp){ tot.fallidos++; continue; }
+      const dh = hashStr(JSON.stringify(item.insp));
+      const localRaw = await storageGet('insp_'+iid, false);
+      if(localRaw){
+        const lh = hashStr(JSON.stringify(JSON.parse(localRaw)));
+        if(lh === dh){ driveSync.h[iid] = dh; driveSync.u[iid] = f.updated; tot.iguales++; continue; }   // ya es idéntico
+        if(driveSync.h[iid] !== lh){
+          const nom = (JSON.parse(localRaw).meta||{}).cliente || 'Sin nombre de cliente';
+          const reemplazar = window.confirm(
+            'CONFLICTO en el informe "' + nom + '":\n\n' +
+            'Este equipo tiene cambios que NO están respaldados en Drive, y Drive también tiene una versión distinta.\n\n' +
+            'Aceptar = reemplazar la versión de ESTE equipo por la de Drive (se pierden los cambios de este equipo).\n' +
+            'Cancelar = conservar la de este equipo (recomendado). Luego respalda para decidir.');
+          if(!reemplazar){ tot.conservados++; continue; }
+        }
+      }
+      const c = await applyBackupData(data, fetchFotosDe(iid), {force:true});
+      tot.traidos += c.aplicados.length;
+      for(const it of c.aplicados){
+        driveSync.h[it.insp.id] = dh;
+        driveSync.u[it.insp.id] = f.updated;
+        (it.fotoIds||[]).forEach(k=>{ driveSync.f[k] = 1; });
+        delete driveConflicts[it.insp.id];
+      }
+    }
+    await saveDriveSync();
+    msg = 'Listo: ' + tot.traidos + ' informe(s) traído(s)' + (tot.iguales ? ', ' + tot.iguales + ' ya eran iguales' : '') + (tot.conservados ? ', ' + tot.conservados + ' conservado(s) de este equipo' : '') + (tot.fallidos ? ', ' + tot.fallidos + ' no se pudieron leer en Drive' : '') + ' ✓';
+  }catch(err){
+    console.error(err);
+    msg = 'No se pudo traer desde Drive: ' + friendlyErr(err);
+  }
+  driveOp = false;
+  showLoading(false);
+  await openList();
+  await refreshUnsynced();
+  toast(msg);
+  if(view==='list') render();
+}
+
+/* ---- respaldo en archivo .json ---- */
+async function exportBackup(){
+  showLoading(true, 'Preparando respaldo…');
+  try{
+    if(current && dirty) await persistCurrent();
+    await loadIndex();
+    const parts = [];
+    const s = await loadSettings();
+    parts.push('{"app":"ComunidadSegura","version":1,"exportedAt":'+Date.now()+',"settings":'+JSON.stringify(s)+',"inspecciones":[');
+    let first = true, count = 0;
+    for(const entry of index){
+      const item = await buildBackupItem(entry.id, true);
+      if(!item) continue;
+      delete item.fotoIds;
+      parts.push((first?'':',') + JSON.stringify(item));
+      first = false; count++;
+    }
+    parts.push(']}');
+    const blob = new Blob(parts, {type:'application/json'});
+    const d = new Date(), p = n=>String(n).padStart(2,'0');
+    const name = 'Respaldo Asesorías RJB - '+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'.json';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+    lastBackupAt = Date.now();
+    await storageSet('lastBackupAt', String(lastBackupAt), false);
+    showLoading(false);
+    toast('Respaldo descargado ('+count+' informe(s)) ✓');
+  }catch(err){
+    showLoading(false);
+    console.error(err);
+    toast('No se pudo crear el respaldo: '+(err && err.message || err));
+  }
+}
+
+/* ---------- Word con SOLO las notas (sin encabezado, medidas ni fotos) ---------- */
+/* El .docx se arma aquí mismo (sin internet ni librerías): es un zip con unos pocos XML. */
+const CRC_TABLE = (()=>{ const t = new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = (c&1) ? (0xEDB88320 ^ (c>>>1)) : (c>>>1); t[n]=c>>>0; } return t; })();
+function crc32(bytes){ let c = 0xFFFFFFFF; for(let i=0;i<bytes.length;i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c>>>8); return (c ^ 0xFFFFFFFF)>>>0; }
+function zipStore(files){
+  const enc = new TextEncoder(); const chunks = []; const central = []; let offset = 0;
+  const u16 = (dv,o,v)=>dv.setUint16(o,v,true), u32 = (dv,o,v)=>dv.setUint32(o,v,true);
+  for(const f of files){
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30));
+    u32(lh,0,0x04034b50); u16(lh,4,20); u16(lh,6,0x0800); u16(lh,8,0); u16(lh,10,0); u16(lh,12,0x21);
+    u32(lh,14,crc); u32(lh,18,data.length); u32(lh,22,data.length); u16(lh,26,name.length); u16(lh,28,0);
+    chunks.push(new Uint8Array(lh.buffer), name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    u32(ch,0,0x02014b50); u16(ch,4,20); u16(ch,6,20); u16(ch,8,0x0800); u16(ch,10,0); u16(ch,12,0); u16(ch,14,0x21);
+    u32(ch,16,crc); u32(ch,20,data.length); u32(ch,24,data.length); u16(ch,28,name.length); u16(ch,30,0); u16(ch,32,0);
+    u16(ch,34,0); u16(ch,36,0); u32(ch,38,0); u32(ch,42,offset);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + data.length;
+  }
+  let cdSize = 0; central.forEach(c=>{ cdSize += c.length; });
+  const end = new DataView(new ArrayBuffer(22));
+  u32(end,0,0x06054b50); u16(end,4,0); u16(end,6,0); u16(end,8,files.length); u16(end,10,files.length);
+  u32(end,12,cdSize); u32(end,16,offset); u16(end,20,0);
+  return new Blob([...chunks, ...central, new Uint8Array(end.buffer)], {type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+function xmlEsc(t){ return String(t==null?'':t).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,''); }
+function wP(text, opts){
+  opts = opts || {};
+  const rPr = opts.bold ? '<w:rPr><w:b/></w:rPr>' : '';
+  const pPr = '<w:pPr><w:spacing w:before="' + (opts.before||0) + '" w:after="' + (opts.after==null?120:opts.after) + '"/>' + (opts.keepNext ? '<w:keepNext/>' : '') + '</w:pPr>';
+  return '<w:p>' + pPr + '<w:r>' + rPr + '<w:t xml:space="preserve">' + xmlEsc(text) + '</w:t></w:r></w:p>';
+}
+function wLines(text){            // un párrafo por cada salto de línea del texto
+  return String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>wP(l)).join('');
+}
+function buildNotasDocx(insp){
+  const m = insp.meta || {};
+  let body = '';
+  if((m.observaciones||'').trim()){
+    body += wP('OBSERVACIONES GENERALES', {bold:true, after:80, keepNext:true}) + wLines(m.observaciones);
+  }
+  (insp.recintos||[]).forEach(r=>{
+    body += wP(String(r.nombre||'SIN NOMBRE').toUpperCase(), {bold:true, before:300, after:100, keepNext:true});
+    const danos = r.danos || [];
+    if(!danos.length) body += wP('Sin daños registrados.');
+    danos.forEach((d, i)=>{
+      const lineas = String(d.descripcion||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+      lineas.forEach((l, k)=>{ body += wP(l, {before: k===0 && i>0 ? 160 : 0}); });
+    });
+  });
+  if(!body) body = wP('Este informe aún no tiene observaciones ni daños con texto.');
+  const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  return zipStore([
+    {name:'[Content_Types].xml', text: head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'},
+    {name:'_rels/.rels', text: head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+    {name:'word/_rels/document.xml.rels', text: head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'word/styles.xml', text: head + '<w:styles ' + NS + '><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri" w:eastAsia="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="es-CL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>'},
+    {name:'word/document.xml', text: head + '<w:document ' + NS + '><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'},
+  ]);
+}
+/* Carpeta elegida para los Word (solo Chrome/Edge en computador). Si no hay carpeta o algo falla, se descarga normal. */
+async function saveWordToFolder(name, blob){
+  try{
+    if(!window.showDirectoryPicker) return null;
+    const h = await storageGet('wordDirHandle', false);
+    if(!h || !h.getFileHandle) return null;
+    let perm = h.queryPermission ? await h.queryPermission({mode:'readwrite'}) : 'granted';
+    if(perm !== 'granted' && h.requestPermission) perm = await h.requestPermission({mode:'readwrite'});
+    if(perm !== 'granted') return null;
+    let finalName = name, n = 1;                     // nunca pisa un archivo que ya existe
+    while(n < 100){
+      try{ await h.getFileHandle(finalName); n++; finalName = name.replace(/\.docx$/, ' (' + n + ').docx'); }
+      catch(e){ break; }
+    }
+    const fh = await h.getFileHandle(finalName, {create:true});
+    const w = await fh.createWritable();
+    await w.write(blob); await w.close();
+    return {folder: h.name, file: finalName};
+  }catch(e){ console.warn('No se pudo guardar en la carpeta elegida:', e); return null; }
+}
+async function refreshWordDirLabel(){
+  const el = document.getElementById('wordDirName'); if(!el) return;
+  if(!window.showDirectoryPicker){ el.textContent = 'tu navegador no permite elegir carpeta (se usa Descargas)'; return; }
+  const h = await storageGet('wordDirHandle', false);
+  el.textContent = (h && h.name) ? h.name : 'ninguna (se usa la carpeta Descargas)';
+}
+async function pickWordDir(){
+  try{
+    const h = await window.showDirectoryPicker({mode:'readwrite'});
+    await storageSet('wordDirHandle', h, false);
+    await refreshWordDirLabel();
+    toast('Carpeta elegida: ' + h.name);
+  }catch(e){ if(!e || e.name !== 'AbortError') toast('No se pudo elegir la carpeta: ' + (e && e.message || e)); }
+}
+async function clearWordDir(){
+  await storageDelete('wordDirHandle', false);
+  await refreshWordDirLabel();
+  toast('Listo: los Word volverán a la carpeta Descargas');
+}
+async function exportWord(id){
+  try{
+    if(current && current.id===id && dirty) await persistCurrent();
+    const raw = await storageGet('insp_'+id, false);
+    if(!raw) throw new Error('no se encontró el informe');
+    const insp = JSON.parse(raw);
+    const m = insp.meta || {};
+    const limpio = String([m.cliente, m.direccion].filter(Boolean).join(' - ') || 'Informe').replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);
+    const name = 'Notas - ' + limpio + '.docx';
+    const blob = buildNotasDocx(insp);
+    const guardado = await saveWordToFolder(name, blob);
+    if(guardado){
+      toast('Word guardado en la carpeta "' + guardado.folder + '": ' + guardado.file);
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+      toast('Word descargado: ' + name);
+    }
+  }catch(err){
+    console.error(err);
+    toast('No se pudo armar el Word: ' + (err && err.message || err));
+  }
+}
+
+/* descarga la copia de UN solo informe (con sus fotos) al equipo; se carga con "Cargar copia desde archivo" */
+async function exportOne(id){
+  showLoading(true, 'Preparando copia del informe…');
+  try{
+    if(current && current.id===id && dirty) await persistCurrent();
+    await loadIndex();
+    const item = await buildBackupItem(id, true);
+    if(!item) throw new Error('no se encontró el informe');
+    delete item.fotoIds;
+    const data = JSON.stringify({app:'ComunidadSegura', version:1, exportedAt:Date.now(), inspecciones:[item]});
+    const m = item.insp.meta || {};
+    const limpio = String([m.cliente, m.direccion].filter(Boolean).join(' - ') || 'Informe').replace(/[\\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);
+    const d = new Date(), p = n=>String(n).padStart(2,'0');
+    const name = 'Copia - ' + limpio + ' - ' + d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + '.json';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([data], {type:'application/json'})); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+    showLoading(false);
+    toast('Copia descargada: ' + name);
+  }catch(err){
+    showLoading(false);
+    console.error(err);
+    toast('No se pudo descargar la copia: ' + (err && err.message || err));
+  }
+}
+
+function importBackupPrompt(){
+  if(!window.confirm('CARGAR una copia desde archivo (.json) a este equipo.\n\nLos informes del archivo se agregan; si un informe ya existe aquí, solo se reemplaza si el del archivo es más nuevo.\nEsto NO es respaldar: no sube nada.\n\n¿Continuar?')) return;
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json,application/json'; input.multiple = true;
+  input.onchange = ()=>{ if(input.files && input.files.length) importBackup([...input.files]); };
+  input.click();
+}
+
+/* aplica un respaldo (de archivo o de Drive) sin pisar informes más nuevos */
+async function applyBackupData(data, fetchFotos, opts){
+  opts = opts || {};
+  if(!data || (data.app!=='ComunidadSegura' && data.app!=='AsesoriasRJB') || !Array.isArray(data.inspecciones)) throw new Error('El archivo no es un respaldo de esta app.');
+  let nuevos=0, actualizados=0, omitidos=0;
+  const aplicados = [];
+  for(const item of data.inspecciones){
+    const insp = item.insp; if(!insp || !insp.id) continue;
+    const existente = index.find(e=>e.id===insp.id);
+    if(!opts.force && existente && (existente.updatedAt||0) >= (item.updatedAt||0)){ omitidos++; continue; }
+    // fotos incluidas en el archivo (formato de archivo / versión anterior)
+    for(const fid in (item.fotos||{})){ await storageSet('foto_'+fid, item.fotos[fid], false); fotoCache[fid] = item.fotos[fid]; }
+    // fotos que están en Drive por separado: solo se traen las que faltan en este equipo
+    if(fetchFotos && Array.isArray(item.fotoIds)){
+      const faltan = [];
+      for(const fid of item.fotoIds){ if(!(await storageGet('foto_'+fid, false))) faltan.push(fid); }
+      if(faltan.length){
+        const got = await fetchFotos(faltan);
+        for(const fid in got){ await storageSet('foto_'+fid, got[fid], false); fotoCache[fid] = got[fid]; }
+      }
+    }
+    await storageSet('insp_'+insp.id, JSON.stringify(insp), false);
+    const sum = summarize(insp); sum.updatedAt = item.updatedAt || Date.now();
+    const i = index.findIndex(e=>e.id===insp.id);
+    if(i>=0){ index[i]=sum; actualizados++; } else { index.unshift(sum); nuevos++; }
+    aplicados.push({insp, fotoIds:item.fotoIds});
+  }
+  await saveIndex();
+  return {nuevos, actualizados, omitidos, aplicados};
+}
+
+async function importBackup(files){
+  showLoading(true, 'Restaurando respaldo…');
+  try{
+    await loadIndex();
+    const tot = {nuevos:0, actualizados:0, omitidos:0};
+    const s = await loadSettings();
+    for(const file of files){
+      const data = JSON.parse(await file.text());
+      const c = await applyBackupData(data);
+      tot.nuevos += c.nuevos; tot.actualizados += c.actualizados; tot.omitidos += c.omitidos;
+      if(data.settings && !s.emails && !s.scriptUrl && !s.backupUrl) await saveSettings(Object.assign({emails:'',scriptUrl:'',backupUrl:''}, data.settings));
+    }
+    showLoading(false);
+    await openList();
+    toast('Restaurado: '+tot.nuevos+' nuevo(s), '+tot.actualizados+' actualizado(s), '+tot.omitidos+' sin cambios ✓');
+  }catch(err){
+    showLoading(false);
+    console.error(err);
+    toast('No se pudo restaurar: '+(err && err.message || err));
+  }
+}
+
+/* ---------- init ---------- */
+(async function init(){
+  try{ history.replaceState({view:'list'}, '', ''); }catch(e){}
+  app.innerHTML = '<div style="padding:60px;text-align:center;color:#69737F;font-family:IBM Plex Mono, monospace;">Cargando Asesorías RJB…</div>';
+  await requestPersistence();
+  await loadSettings();
+  await loadIndex();
+  render();
+  refreshUnsynced().then(()=>{ if(view==='list') render(); });
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') flushDriveBackups(); });
+  window.addEventListener('online', ()=>{ if(drivePending.size) flushDriveBackups(); });
+})();
+</script>
+</body>
+</html>
