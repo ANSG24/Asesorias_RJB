@@ -623,7 +623,7 @@ async function saveSettingsForm(){
 async function sendPDFByEmail(doc, filename, meta, emails){
   const s = await loadSettings();
   if(!s.scriptUrl){
-    return { sent:false, reason:'no_script', message:'falta la URL del Google Apps Script' };
+    return { sent:false, reason:'no_script_url', message:'No hay una URL de Google Apps Script configurada.' };
   }
   return sendPDFViaAppsScript(doc, filename, meta, emails, s.scriptUrl);
 }
@@ -1126,7 +1126,19 @@ function computeAreaMuroSimple(r){
   if(!isNaN(a) && a>0 && !isNaN(h) && h>0) return a*h;
   return null;
 }
-function formatMedidas(r){ return formatMedidasPartes(r).join('   ·   '); }
+function formatMedidas(r){   /* igual que en el HTML original: solo lo usa el PDF */
+  const partes = [];
+  if(r.largo) partes.push('Largo: '+r.largo+' m');
+  if(r.ancho) partes.push('Ancho: '+r.ancho+' m');
+  if(r.alto) partes.push('Alto: '+r.alto+' m');
+  const piso = computeAreaPiso(r);
+  if(piso!==null) partes.push('Área piso: '+piso.toFixed(2)+' m²');
+  const muros = computeAreaMuros(r);
+  if(muros!==null) partes.push('Área muros: '+muros.toFixed(2)+' m²');
+  const muroSimple = computeAreaMuroSimple(r);
+  if(muroSimple!==null) partes.push('Área muro (ancho×alto): '+muroSimple.toFixed(2)+' m²');
+  return partes.join('   ·   ');
+}
 function formatMedidasPartes(r){
   const partes = [];
   if(r.largo) partes.push('Largo: '+r.largo+' m');
@@ -1187,20 +1199,6 @@ function ensureJsPDF(){
   return jsPDFLoadPromise;
 }
 
-/* Texto de medidas del recinto tal como lo imprime el PDF original de RJB */
-function pdfMedidasOriginal(r){
-  const partes = [];
-  if(r.largo) partes.push('Largo: '+r.largo+' m');
-  if(r.ancho) partes.push('Ancho: '+r.ancho+' m');
-  if(r.alto) partes.push('Alto: '+r.alto+' m');
-  const piso = computeAreaPiso(r);
-  if(piso!==null) partes.push('Área piso: '+piso.toFixed(2)+' m²');
-  const muros = computeAreaMuros(r);
-  if(muros!==null) partes.push('Área muros: '+muros.toFixed(2)+' m²');
-  const muroSimple = computeAreaMuroSimple(r);
-  if(muroSimple!==null) partes.push('Área muro (ancho×alto): '+muroSimple.toFixed(2)+' m²');
-  return partes.join('   ·   ');
-}
 async function buildPDFDoc(){
   if(!window.jspdf || !window.jspdf.jsPDF) await ensureJsPDF();
   {
@@ -1297,7 +1295,7 @@ async function buildPDFDoc(){
       doc.text(r.danos.length+' daño(s)', PW-M-2, y+6, {align:'right'});
       y += 20;
 
-      const medidasTxt = pdfMedidasOriginal(r);
+      const medidasTxt = formatMedidas(r);
       if(medidasTxt){
         doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(muted[0],muted[1],muted[2]);
         doc.text(medidasTxt, M, y);
@@ -1363,8 +1361,8 @@ async function buildPDFDoc(){
       doc.text('Página '+p+' de '+total, PW-M, PH-8, {align:'right'});
     }
 
-    const limpiar = (v, vacio)=> String(v||'').replace(/[\\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim() || vacio;
-    const filename = 'Informe de inspección - '+limpiar(m.poliza,'Sin N° siniestro')+' - '+limpiar(m.cliente,'Sin nombre de asegurado')+'.pdf';
+    const safeName = (m.cliente||'informe').replace(/[^a-z0-9áéíóúñ ]/gi,'').trim().replace(/\s+/g,'_') || 'informe';
+    const filename = 'Informe_Siniestro_'+safeName+'_'+(m.fecha||todayISO())+'.pdf';
     return { doc, filename };
   }
 }
